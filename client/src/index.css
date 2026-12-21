@@ -44,45 +44,42 @@
 }
 
 [data-theme='dark'] {
-  --bg: #4b102b;
+  /* Exact dark tokens & linear gradients from smc-mitvpuhackathon.in/contact */
+  --bg: hsl(220 60% 12%);
   --bg-scrim:
-    radial-gradient(58% 44% at 24% 16%, rgba(244, 162, 140, 0.22) 0%, transparent 62%),
-    radial-gradient(52% 42% at 86% 8%, rgba(226, 120, 152, 0.18) 0%, transparent 60%),
-    linear-gradient(
-      180deg,
-      rgba(92, 20, 52, 0.54) 0%,
-      rgba(122, 26, 66, 0.42) 52%,
-      rgba(66, 12, 37, 0.6) 100%
-    );
-  --panel: rgba(84, 18, 48, 0.66);
-  --panel-elevated: rgba(104, 24, 58, 0.72);
-  --control: rgba(122, 32, 70, 0.64);
-  --control-hover: rgba(148, 42, 86, 0.78);
-  --hero-start: #591233;
-  --hero-mid: #8f1e4e;
-  --hero-end: #c64772;
+    radial-gradient(58% 46% at 14% 8%, hsl(350 60% 45% / 0.24) 0%, transparent 62%),
+    radial-gradient(52% 44% at 88% 12%, hsl(260 45% 30% / 0.34) 0%, transparent 62%),
+    radial-gradient(48% 40% at 50% 100%, hsl(18 89% 56% / 0.16) 0%, transparent 64%),
+    linear-gradient(160deg, hsl(220 60% 12%) 0%, hsl(220 58% 15%) 55%, hsl(260 45% 18%) 100%);
+  --panel: hsl(220 55% 15% / 0.92);
+  --panel-elevated: hsl(220 50% 19% / 0.94);
+  --control: hsl(220 40% 21%);
+  --control-hover: hsl(220 40% 27%);
+  --hero-start: hsl(350 60% 35%);
+  --hero-mid: hsl(340 55% 45%);
+  --hero-end: hsl(220 60% 20%);
   --hero-text: #ffffff;
-  --hero-muted: #f7dce6;
-  --hero-accent: #ffd166;
-  --accent: #f2a28d;
-  --accent-secondary: #ffd0b5;
-  --accent-hover: #ffd9c2;
-  --accent-ink: #3b0b20;
-  --connected: #6cf0c5;
-  --wicket: #ff859d;
-  --four: #8cc4ff;
+  --hero-muted: #f7dce4;
+  --hero-accent: hsl(25 95% 68%);
+  --accent: hsl(18 89% 56%);
+  --accent-secondary: hsl(25 95% 60%);
+  --accent-hover: hsl(22 92% 62%);
+  --accent-ink: #ffffff;
+  --connected: #34d399;
+  --wicket: #ff6b8a;
+  --four: #60a5fa;
   --six: #ffd166;
-  --extra: #ffc978;
-  --text: #fff7f9;
-  --muted: #f0d3dc;
-  --border: rgba(255, 212, 196, 0.22);
-  --border-strong: rgba(255, 208, 186, 0.44);
-  --shadow: 0 24px 56px rgba(52, 8, 28, 0.42);
-  --shadow-soft: 0 12px 30px rgba(52, 8, 28, 0.28);
-  --shadow-hover: 0 18px 42px rgba(52, 8, 28, 0.36);
-  --header-bg: rgba(75, 16, 43, 0.72);
-  --card-sheen: rgba(255, 228, 216, 0.22);
-  --card-top-line: rgba(255, 224, 208, 0.34);
+  --extra: hsl(25 95% 64%);
+  --text: hsl(0 0% 98%);
+  --muted: hsl(220 20% 74%);
+  --border: hsl(220 35% 27%);
+  --border-strong: hsl(18 89% 56% / 0.48);
+  --shadow: 0 0 40px hsl(18 89% 56% / 0.28), 0 24px 56px rgba(4, 10, 22, 0.5);
+  --shadow-soft: 0 10px 30px -6px rgba(4, 10, 22, 0.42);
+  --shadow-hover: 0 0 34px hsl(18 89% 56% / 0.24), 0 18px 40px rgba(4, 10, 22, 0.48);
+  --header-bg: hsl(220 60% 10% / 0.86);
+  --card-sheen: rgba(255, 255, 255, 0.14);
+  --card-top-line: rgba(255, 255, 255, 0.14);
 }
 
 * {
@@ -530,30 +527,39 @@ textarea:focus-visible {
 }
 
 /* =========================================================
-   Dark-Mode Deep Royal Burgundy / Wine Silk Theme
-   Zero black: velvet #4B102B–#7A1A42 silk waves with warm
-   rose-gold rim lighting matching the light silk theme.
+   Dark-Mode Palette & Linear Gradients from
+   smc-mitvpuhackathon.in/contact
+   (--background: hsl(220 60% 12%), --card: hsl(220 55% 15%),
+    --gradient-primary crimson-rose, --gradient-secondary orange,
+    --shadow-glow sunset aura. Light mode stays untouched.)
    ========================================================= */
+[data-theme='dark'] body::before {
+  background: var(--bg);
+  animation: none;
+}
+
 [data-theme='dark'] header {
-  border-bottom-color: rgba(255, 212, 196, 0.22);
+  border-bottom-color: hsl(220 35% 25%);
 }
 
 [data-theme='dark'] .hero-surface {
-  border-color: rgba(255, 208, 186, 0.36);
+  background:
+    radial-gradient(88% 82% at 88% 24%, hsl(18 89% 56% / 0.28), transparent 52%),
+    linear-gradient(135deg, hsl(350 60% 35%) 0%, hsl(340 55% 45%) 56%, hsl(220 60% 20%) 100%);
+  border-color: hsl(18 89% 56% / 0.34);
   box-shadow:
-    inset 0 1px 0 rgba(255, 228, 214, 0.4),
-    inset 0 -1px 0 rgba(62, 10, 34, 0.28),
-    0 0 46px -8px rgba(244, 162, 140, 0.36),
-    0 24px 54px rgba(52, 8, 28, 0.46);
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.25),
+    0 0 40px hsl(18 89% 56% / 0.28),
+    0 24px 54px rgba(4, 10, 22, 0.5);
 }
 
 [data-theme='dark'] .panel-surface {
   border-color: var(--border);
-  backdrop-filter: blur(18px) saturate(130%);
-  -webkit-backdrop-filter: blur(18px) saturate(130%);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
   box-shadow:
     inset 0 1px 0 var(--card-top-line),
-    0 0 32px -12px rgba(244, 162, 140, 0.22),
     var(--shadow-soft);
 }
 
@@ -561,39 +567,39 @@ textarea:focus-visible {
   [data-theme='dark'] .panel-surface:hover {
     border-color: var(--border-strong);
     box-shadow:
-      inset 0 1px 0 rgba(255, 232, 220, 0.44),
-      0 0 38px -10px rgba(244, 162, 140, 0.34),
+      inset 0 1px 0 rgba(255, 255, 255, 0.2),
+      0 0 34px hsl(18 89% 56% / 0.22),
       var(--shadow-hover);
   }
 }
 
 [data-theme='dark'] .cta-lime {
-  background: linear-gradient(135deg, var(--accent) 0%, var(--accent-secondary) 100%);
-  color: var(--accent-ink);
+  background: linear-gradient(135deg, hsl(18 89% 56%) 0%, hsl(25 95% 60%) 100%);
+  color: #ffffff;
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.55),
-    0 6px 20px rgba(242, 162, 141, 0.26);
+    inset 0 1px 0 rgba(255, 255, 255, 0.38),
+    0 0 24px hsl(18 89% 56% / 0.32);
 }
 
 [data-theme='dark'] .cta-lime:disabled {
-  background: rgba(255, 212, 200, 0.16);
-  color: #ebd0d9;
+  background: hsl(220 40% 22%);
+  color: hsl(220 18% 64%);
   opacity: 1;
   box-shadow: none;
 }
 
 [data-theme='dark'] .ball-3d-sphere {
   box-shadow:
-    inset -14px -16px 24px rgba(42, 6, 20, 0.52),
-    inset 8px 10px 20px rgba(255, 228, 220, 0.5),
-    0 0 34px -6px rgba(244, 162, 140, 0.42),
-    0 14px 30px rgba(52, 8, 28, 0.42);
+    inset -14px -16px 24px rgba(28, 3, 12, 0.52),
+    inset 8px 10px 20px rgba(255, 224, 232, 0.48),
+    0 0 36px -6px hsl(18 89% 56% / 0.38),
+    0 14px 30px rgba(4, 10, 22, 0.46);
 }
 
 [data-theme='dark'] .ball-3d-orbit {
-  border-color: rgba(255, 216, 198, 0.32);
-  border-top-color: rgba(255, 212, 148, 0.85);
-  border-bottom-color: rgba(242, 162, 141, 0.45);
+  border-color: rgba(255, 255, 255, 0.26);
+  border-top-color: hsl(25 95% 68%);
+  border-bottom-color: hsl(350 60% 55% / 0.5);
 }
 
 @media (prefers-reduced-motion: reduce) {
