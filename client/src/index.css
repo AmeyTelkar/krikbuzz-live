@@ -41,14 +41,12 @@
   --header-bg: rgba(255, 248, 242, 0.78);
   --card-sheen: rgba(255, 255, 255, 0.8);
   --card-top-line: rgba(255, 255, 255, 0.96);
-  --hero-score-scrim-from: rgba(26, 8, 16, 0.55);
-  --hero-score-scrim-via: rgba(26, 8, 16, 0.25);
-  --hero-crease-bg: rgba(6, 14, 36, 0.45);
 }
 
 [data-theme='dark'] {
-  /* Alternate theme: warm sunlit sandstone-peach plaster & velvet crimson-red
-     (matched to user reference wallpaper and /images/cricket-plaster-crimson.jpg). */
+  /* Dark-mode toggle: warm sunlit sandstone-peach plaster texture
+     (/images/sandstone-plaster-dark.jpg) & velvet crimson accents.
+     Light theme stays completely untouched. */
   --bg: #edd0af;
   --bg-scrim: linear-gradient(
     180deg,
@@ -66,9 +64,6 @@
   --hero-text: #fffaf5;
   --hero-muted: #f9d8d5;
   --hero-accent: #ffe08a;
-  --hero-score-scrim-from: rgba(54, 4, 12, 0.56);
-  --hero-score-scrim-via: rgba(54, 4, 12, 0.24);
-  --hero-crease-bg: rgba(48, 4, 11, 0.44);
   --accent: #a80d22;
   --accent-secondary: #cf1b32;
   --accent-hover: #89091b;
@@ -105,6 +100,7 @@ body {
   margin: 0;
   padding: 0;
   min-height: 100%;
+  background-color: var(--bg);
   color: var(--text);
   font-family: 'Inter', system-ui, -apple-system, sans-serif;
   -webkit-font-smoothing: antialiased;
@@ -113,9 +109,7 @@ body {
 
 body {
   position: relative;
-  isolation: isolate;
   min-height: 100vh;
-  background-color: var(--bg);
 }
 
 /* Fixed GPU-composited silk wave backdrop (zero mobile scroll jitter!) */
@@ -541,26 +535,22 @@ textarea:focus-visible {
   animation: flashWicket 1100ms ease-out;
 }
 
-.hero-score-scrim {
-  background: linear-gradient(
-    90deg,
-    var(--hero-score-scrim-from) 0%,
-    var(--hero-score-scrim-via) 55%,
-    transparent 100%
-  );
-}
-
-.hero-crease-box {
-  background: var(--hero-crease-bg);
-}
-
 /* =========================================================
-   Alternate Theme: Warm Sandstone-Peach Plaster & Crimson
-   (Uses /images/cricket-plaster-crimson.jpg anchored right-bottom
-    so the crimson cricket accents stay cleanly framed.)
+   Dark-Mode Toggle: Pure Warm Sandstone-Peach Plaster Texture
+   (/images/sandstone-plaster-dark.jpg) & Velvet Crimson.
+   Stacking fix is scoped ONLY to dark mode so light mode stays
+   100% pixel-identical to before.
    ========================================================= */
+html[data-theme='dark'] {
+  background-color: transparent;
+}
+
+[data-theme='dark'] body {
+  isolation: isolate;
+}
+
 [data-theme='dark'] body::before {
-  background: var(--bg) url('/images/cricket-plaster-crimson.jpg') right bottom / cover no-repeat;
+  background: var(--bg) url('/images/sandstone-plaster-dark.jpg') center center / cover no-repeat;
   transform: none;
   animation: none;
 }
