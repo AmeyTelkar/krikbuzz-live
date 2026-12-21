@@ -56,9 +56,9 @@ export function MatchHero({
               Free Hit
             </span>
           )}
-          <span className="text-xs text-[#C9D6ED]">{snapshot.venue}</span>
+          <span className="text-xs text-[#FFF0F4]">{snapshot.venue}</span>
         </div>
-        <span className="text-[11px] font-medium tabular-nums text-[#C9D6ED]">
+        <span className="text-[11px] font-medium tabular-nums text-[#FFF0F4]">
           Game #{snapshot.cycleId} · Seq #{snapshot.lastSeq}
         </span>
       </div>
@@ -86,7 +86,7 @@ export function MatchHero({
 
       {/* Main score + 3D cricket ball */}
       <div className="relative z-10 mt-3 grid grid-cols-[1fr_auto] items-center gap-3">
-        <div className="min-w-0 rounded-2xl bg-gradient-to-r from-[#1A0810]/55 via-[#1A0810]/25 to-transparent p-2.5 -ml-2">
+        <div className="min-w-0 rounded-2xl bg-gradient-to-r from-[#56112C]/34 via-[#56112C]/14 to-transparent p-2.5 -ml-2">
           <div className="flex items-baseline gap-2.5">
             <motion.span
               key={`score-${snapshot.score.runs}-${snapshot.score.wickets}`}
@@ -143,12 +143,12 @@ export function MatchHero({
 
       {/* Crease batters & current bowler */}
       {(snapshot.striker || snapshot.currentBowler) && (
-        <div className="relative z-10 mt-3 grid gap-2 rounded-2xl border border-white/12 bg-[#060E24]/45 p-3 sm:grid-cols-2 sm:gap-4">
+        <div className="relative z-10 mt-3 grid gap-2 rounded-2xl border border-white/24 bg-white/14 p-3 backdrop-blur-sm sm:grid-cols-2 sm:gap-4">
           <div className="space-y-1.5">
             {snapshot.striker && <BatterRow batter={snapshot.striker} onStrike />}
             {snapshot.nonStriker && <BatterRow batter={snapshot.nonStriker} onStrike={false} />}
           </div>
-          <div className="flex flex-col justify-center border-t border-white/10 pt-2 sm:border-t-0 sm:border-l sm:pt-0 sm:pl-4">
+          <div className="flex flex-col justify-center border-t border-white/20 pt-2 sm:border-t-0 sm:border-l sm:pt-0 sm:pl-4">
             {snapshot.currentBowler && <BowlerMiniRow bowler={snapshot.currentBowler} />}
             {snapshot.lastBall && (
               <p className="mt-1.5 truncate text-xs text-[#C9D6ED]" title={snapshot.lastBall.commentary}>
@@ -160,7 +160,7 @@ export function MatchHero({
       )}
 
       {/* Chronological current over strip */}
-      <div className="relative z-10 mt-3 pt-2.5 border-t border-white/12">
+      <div className="relative z-10 mt-3 pt-2.5 border-t border-white/22">
         <OverStrip overNumber={snapshot.over} balls={snapshot.currentOverBalls} />
       </div>
     </section>
