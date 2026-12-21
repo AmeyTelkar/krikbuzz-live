@@ -2,7 +2,58 @@
 
 A mobile-first, real-time simulated T20 cricket match centre built for Round 2 of the Full Stack Developer coding challenge. Opens directly on a live simulated match (`demo`: **Solapur Strikers vs Pune Falcons**) with sub-second native WebSocket delivery, strict cursor replay, transactional next-over predictions, moderated fan chat, and grounded match Q&A.
 
-> **Status note:** Local unit tests, typecheck, lint, secret scan, and production builds are verified on this workstation. Live PostgreSQL integration tests, Playwright E2E screenshots, hosted LLM smoke tests, and the 50-client live deployment test require Docker/PostgreSQL, a hosted `LLM_API_KEY`, and a public deployment URL (see [docs/verification.md](docs/verification.md)).
+> **Verified status:** Local PostgreSQL 18.3 migrations, seed, `34/34` unit tests, `3/3` Postgres integration tests, contract checks, production builds, and the 50-client WebSocket benchmark (1,650 pairs, 0 missing/dup/out-of-order, p95 15 ms, max 57 ms) all pass. Pending: Playwright screenshots, hosted `LLM_API_KEY` smoke test, G1 Docker Compose Redis test, and public cloud deployment (see [docs/verification.md](docs/verification.md)).
+
+## 🚀 How to Run (Frontend & Backend)
+
+Run all commands from the project root folder: **`E:\Live Cricket project`**
+
+> **First-time setup only** (skip if `.env` and Postgres tables are already created):
+> ```powershell
+> Copy-Item .env.example .env
+> # Put your PostgreSQL DATABASE_URL and TEST_DATABASE_URL inside .env
+> npm run db:migrate
+> npm run db:seed
+> ```
+
+### Option 1 — Run BOTH Backend + Frontend Together (Dev Mode)
+
+```powershell
+npm run dev
+```
+
+- **Frontend (React + Vite):** http://localhost:5173
+- **Backend (Express + WebSocket):** http://localhost:3000
+- **Health check:** http://localhost:3000/api/health
+
+### Option 2 — Run Backend and Frontend in Separate Terminals
+
+**Terminal 1 — Backend only (`http://localhost:3000`):**
+```powershell
+npm --workspace server run dev
+```
+
+**Terminal 2 — Frontend only (`http://localhost:5173`):**
+```powershell
+npm --workspace client run dev
+```
+
+### Option 3 — Production Build (Single URL for Everything)
+
+```powershell
+npm run build
+npm start
+```
+
+- **App + API + WebSocket:** http://localhost:3000
+
+### If you see `EADDRINUSE` (Port 3000 already in use)
+
+Another Krikbuzz Live server is already running on port `3000` — just open **http://localhost:3000** directly, or stop it first in PowerShell:
+
+```powershell
+Get-NetTCPConnection -LocalPort 3000 -State Listen | ForEach-Object { Stop-Process -Id $_.OwningProcess -Force }
+```
 
 ## Architecture & Stack
 
