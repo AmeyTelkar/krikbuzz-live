@@ -44,51 +44,40 @@
 }
 
 [data-theme='dark'] {
-  /* Dark-mode toggle: warm sunlit sandstone-peach plaster texture
-     (/images/sandstone-plaster-dark.jpg) & velvet crimson accents.
-     Light theme stays completely untouched. */
-  --bg: #edd0af;
-  --bg-scrim: linear-gradient(
-    180deg,
-    rgba(252, 236, 214, 0.14) 0%,
-    rgba(244, 216, 182, 0.04) 52%,
-    rgba(128, 10, 26, 0.05) 100%
-  );
-  --panel: rgba(255, 249, 240, 0.84);
-  --panel-elevated: rgba(252, 239, 222, 0.9);
-  --control: rgba(240, 217, 190, 0.84);
-  --control-hover: rgba(232, 200, 164, 0.96);
-  --hero-start: #5d0512;
-  --hero-mid: #980a1e;
-  --hero-end: #c41830;
-  --hero-text: #fffaf5;
-  --hero-muted: #f9d8d5;
-  --hero-accent: #ffe08a;
-  --accent: #a80d22;
-  --accent-secondary: #cf1b32;
-  --accent-hover: #89091b;
-  --accent-ink: #fffaf5;
-  --connected: #0a7a5c;
-  --wicket: #b80f28;
-  --four: #1659b5;
-  --six: #157347;
-  --extra: #9b5200;
-  --text: #2a1414;
-  --muted: #663d3d;
-  --border: rgba(152, 10, 30, 0.16);
-  --border-strong: rgba(168, 13, 34, 0.34);
-  --shadow:
-    0 26px 56px rgba(96, 8, 20, 0.3),
-    0 8px 20px rgba(74, 24, 14, 0.12);
-  --shadow-soft:
-    0 12px 32px rgba(102, 22, 18, 0.12),
-    0 2px 8px rgba(74, 24, 14, 0.05);
-  --shadow-hover:
-    0 20px 44px rgba(138, 12, 28, 0.2),
-    0 6px 14px rgba(74, 24, 14, 0.08);
-  --header-bg: rgba(248, 226, 198, 0.78);
-  --card-sheen: rgba(255, 250, 240, 0.78);
-  --card-top-line: rgba(255, 252, 246, 0.92);
+  /* Exact dark-mode design system from Krikbuzz-Live-Final-Preview.html
+     (ink navy #060b16, cobalt hero #101e4d -> #1854cc, electric lime #c6ff57,
+      mint #52e7bc). Light mode stays completely untouched. */
+  --bg: #060b16;
+  --bg-scrim: none;
+  --panel: #101b2e;
+  --panel-elevated: #152641;
+  --control: #1c2e4b;
+  --control-hover: #253d63;
+  --hero-start: #101e4d;
+  --hero-mid: #143a88;
+  --hero-end: #1854cc;
+  --hero-text: #f5f8ff;
+  --hero-muted: #d1def9;
+  --hero-accent: #c6ff57;
+  --accent: #c6ff57;
+  --accent-secondary: #b9f54d;
+  --accent-hover: #dbff97;
+  --accent-ink: #13240d;
+  --connected: #52e7bc;
+  --wicket: #ff627b;
+  --four: #60a5fa;
+  --six: #c6ff57;
+  --extra: #ffbe55;
+  --text: #f5f8ff;
+  --muted: #acbbd2;
+  --border: #ffffff17;
+  --border-strong: #548cff6b;
+  --shadow: 0 15px 35px rgba(0, 0, 0, 0.25);
+  --shadow-soft: 0 9px 24px rgba(0, 0, 0, 0.14);
+  --shadow-hover: 0 16px 36px rgba(0, 0, 0, 0.3);
+  --header-bg: #070f20f5;
+  --card-sheen: rgba(198, 255, 87, 0.08);
+  --card-top-line: #ffffff0f;
 }
 
 * {
@@ -536,86 +525,117 @@ textarea:focus-visible {
 }
 
 /* =========================================================
-   Dark-Mode Toggle: Pure Warm Sandstone-Peach Plaster Texture
-   (/images/sandstone-plaster-dark.jpg) & Velvet Crimson.
-   Stacking fix is scoped ONLY to dark mode so light mode stays
-   100% pixel-identical to before.
+   Dark-Mode: Exact Theme from Krikbuzz-Live-Final-Preview.html
+   (Ink navy #060b16 radial canvas, cobalt hero card, electric
+    lime #c6ff57 CTAs, mint #52e7bc live state. Light mode stays
+    100% untouched.)
    ========================================================= */
 html[data-theme='dark'] {
+  color-scheme: dark;
   background-color: transparent;
 }
 
 [data-theme='dark'] body {
   isolation: isolate;
+  background: radial-gradient(ellipse at 34% 15%, #0e2041 0%, #060b16 60%) #060b16;
 }
 
-[data-theme='dark'] body::before {
-  background: var(--bg) url('/images/sandstone-plaster-dark.jpg') center center / cover no-repeat;
+[data-theme='dark'] body::before,
+[data-theme='dark'] body::after {
+  background: none;
   transform: none;
   animation: none;
 }
 
 [data-theme='dark'] header {
-  border-bottom-color: rgba(152, 10, 30, 0.18);
+  background: #070f20f5;
+  border-bottom-color: #ffffff17;
 }
 
 [data-theme='dark'] .hero-surface {
   background:
-    radial-gradient(88% 82% at 88% 24%, rgba(255, 198, 125, 0.24), transparent 54%),
-    radial-gradient(72% 72% at 14% 0%, rgba(255, 232, 214, 0.14), transparent 56%),
-    linear-gradient(132deg, var(--hero-start) 0%, var(--hero-mid) 52%, var(--hero-end) 100%);
-  border-color: rgba(255, 235, 220, 0.28);
+    linear-gradient(120deg, #060e313d 0%, #123b8a10 50%, #2245a500),
+    linear-gradient(120deg, #101e4d 2%, #143a88 50%, #1854cc 94%);
+  border: 1px solid #548cff6b;
   box-shadow:
-    inset 0 1px 0 rgba(255, 240, 226, 0.36),
-    inset 0 -1px 0 rgba(38, 2, 8, 0.22),
-    var(--shadow);
+    inset 0 1px 0 #ffffff26,
+    0 15px 35px rgba(0, 0, 0, 0.25);
+}
+
+[data-theme='dark'] .hero-surface [class*='from-[#1A0810]'] {
+  background-image: linear-gradient(120deg, #060e3166 0%, #123b8a1a 55%, transparent 100%);
+}
+
+[data-theme='dark'] .hero-surface [class*='bg-[#060E24]'] {
+  background: linear-gradient(110deg, #08163ee8, #0b2154da);
+  border-color: #a4caff42;
 }
 
 [data-theme='dark'] .panel-surface {
-  border-color: var(--border);
-  backdrop-filter: blur(16px) saturate(130%);
-  -webkit-backdrop-filter: blur(16px) saturate(130%);
+  background: linear-gradient(126deg, #13213a, #0e192b 67%);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border-color: #ffffff17;
   box-shadow:
-    inset 0 1px 0 var(--card-top-line),
-    var(--shadow-soft);
+    inset 0 1px 0 #ffffff09,
+    0 9px 24px rgba(0, 0, 0, 0.14);
 }
 
 @media (hover: hover) {
   [data-theme='dark'] .panel-surface:hover {
-    border-color: var(--border-strong);
+    border-color: #a1cadd35;
     box-shadow:
-      inset 0 1px 0 var(--card-top-line),
-      var(--shadow-hover);
+      inset 0 1px 0 #ffffff14,
+      0 14px 32px rgba(0, 0, 0, 0.26);
   }
 }
 
+[data-theme='dark'] .control-btn {
+  background: linear-gradient(#223654, #1c2e4b);
+  border-color: #49608488;
+  color: #f5f8ff;
+  box-shadow: inset 0 1px #ffffff0d;
+}
+
+[data-theme='dark'] .control-btn:hover:not(:disabled) {
+  background: linear-gradient(#2a4164, #213656);
+  border-color: #6180aeaa;
+  color: #c6ff57;
+}
+
 [data-theme='dark'] .cta-lime {
-  background: linear-gradient(135deg, #980a1e 0%, #cf1b32 100%);
-  color: #fffaf5;
+  background: linear-gradient(177deg, #d4ff81, #b9f54d);
+  color: #13240d;
   box-shadow:
-    inset 0 1px 0 rgba(255, 242, 234, 0.38),
-    0 6px 18px rgba(152, 10, 30, 0.28);
+    inset 0 1px 1px #edffca,
+    0 4px 22px #c6ff571a;
+}
+
+[data-theme='dark'] .cta-lime:hover:not(:disabled) {
+  background: #dbff97;
+  color: #112700;
+  filter: none;
 }
 
 [data-theme='dark'] .cta-lime:disabled {
-  background: rgba(168, 13, 34, 0.26);
-  color: #fffaf5;
-  opacity: 0.72;
+  background: #1c2e4b;
+  color: #acbbd2;
+  opacity: 0.65;
   box-shadow: none;
 }
 
 [data-theme='dark'] .ball-3d-sphere {
   box-shadow:
-    inset -14px -16px 24px rgba(28, 3, 12, 0.5),
-    inset 8px 10px 20px rgba(255, 228, 220, 0.52),
-    0 0 34px -6px rgba(255, 210, 150, 0.36),
-    0 14px 30px rgba(56, 6, 16, 0.34);
+    inset -14px -16px 24px rgba(28, 3, 12, 0.52),
+    inset 8px 10px 20px rgba(255, 228, 236, 0.48),
+    0 0 36px -6px rgba(84, 140, 255, 0.45),
+    0 14px 30px rgba(4, 10, 26, 0.48);
 }
 
 [data-theme='dark'] .ball-3d-orbit {
-  border-color: rgba(255, 242, 232, 0.28);
-  border-top-color: rgba(255, 224, 138, 0.85);
-  border-bottom-color: rgba(255, 196, 158, 0.42);
+  border-color: rgba(164, 202, 255, 0.3);
+  border-top-color: rgba(198, 255, 87, 0.72);
+  border-bottom-color: rgba(84, 140, 255, 0.48);
 }
 
 @media (prefers-reduced-motion: reduce) {

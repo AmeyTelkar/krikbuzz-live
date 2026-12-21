@@ -20,7 +20,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
     const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute('content', theme === 'light' ? '#FAF7F4' : '#EDD0AF');
+    if (meta) meta.setAttribute('content', theme === 'light' ? '#FAF7F4' : '#060B16');
     try {
       localStorage.setItem('krikbuzz-theme', theme);
     } catch {
