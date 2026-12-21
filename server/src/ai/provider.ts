@@ -217,6 +217,7 @@ export class LlmProvider {
       const timer = setTimeout(() => controller.abort(), this.cfg.timeoutMs);
 
       try {
+        const isReasoningModel = /gpt-oss|o1|o3/i.test(this.cfg.model);
         const res = await fetch(endpoint, {
           method: 'POST',
           headers: {
@@ -227,7 +228,8 @@ export class LlmProvider {
           body: JSON.stringify({
             model: this.cfg.model,
             temperature: opts.temperature ?? 0.2,
-            max_tokens: opts.maxTokens ?? 300,
+            max_tokens: opts.maxTokens ?? 350,
+            ...(isReasoningModel ? { reasoning_effort: 'low' } : {}),
             ...(opts.jsonMode ? { response_format: { type: 'json_object' } } : {}),
             messages: [
               { role: 'system', content: opts.system },
@@ -237,12 +239,29 @@ export class LlmProvider {
         });
 
         if (!res.ok) {
-          this.consecutiveFailures += 1;
-          if (this.consecutiveFailures >= 5) {
-            this.circuitOpenUntil = Date.now() + 30_000;
+          let detail = '';
+          try {
+            const errJson = (await res.json()) as {
+              error?: { code?: string; message?: string };
+            };
+            const code = errJson.error?.code ?? '';
+            const msg = (errJson.error?.message ?? '').replace(/Bearer\s+\S+/gi, '[REDACTED]').slice(0, 140);
+            detail = [code, msg].filter(Boolean).join(' - ');
+          } catch {
+            // ignore non-JSON error body
+          }
+
+          if (res.status === 429) {
+            const retrySec = Number(res.headers.get('retry-after')) || 30;
+            this.circuitOpenUntil = Date.now() + Math.min(300, Math.max(5, retrySec)) * 1000;
+          } else {
+            this.consecutiveFailures += 1;
+            if (this.consecutiveFailures >= 5) {
+              this.circuitOpenUntil = Date.now() + 30_000;
+            }
           }
           await this.recordUsage(opts.purpose, 0, 0, true);
-          throw new Error(`LLM_HTTP_${res.status}`);
+          throw new Error(detail ? `LLM_HTTP_${res.status}: ${detail}` : `LLM_HTTP_${res.status}`);
         }
 
         const data = (await res.json()) as {
