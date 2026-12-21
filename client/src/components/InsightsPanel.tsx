@@ -105,7 +105,7 @@ export function InsightsPanel({
                   <Line
                     type="monotone"
                     dataKey={innings1.battingShort}
-                    stroke="#8F2436"
+                    stroke="#8F1648"
                     strokeWidth={2.5}
                     dot={false}
                     connectNulls
@@ -114,7 +114,7 @@ export function InsightsPanel({
                     <Line
                       type="monotone"
                       dataKey={innings2.battingShort}
-                      stroke="#E55C24"
+                      stroke="#D14772"
                       strokeWidth={2.5}
                       dot={false}
                       connectNulls

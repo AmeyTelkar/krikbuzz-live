@@ -15,8 +15,8 @@ export function BrandMark({ size = 30 }: { size?: number }) {
     >
       <defs>
         <linearGradient id="kb-mark-bg" x1="0" y1="0" x2="64" y2="64">
-          <stop offset="0%" stopColor="#8F2436" />
-          <stop offset="100%" stopColor="#1E2752" />
+          <stop offset="0%" stopColor="#8F1648" />
+          <stop offset="100%" stopColor="#4A0925" />
         </linearGradient>
       </defs>
       <rect width="64" height="64" rx="16" fill="url(#kb-mark-bg)" />
