@@ -44,41 +44,45 @@
 }
 
 [data-theme='dark'] {
-  --bg: #06090f;
+  --bg: #4b102b;
   --bg-scrim:
-    radial-gradient(circle, rgba(255, 255, 255, 0.045) 1px, transparent 1px),
-    radial-gradient(54% 40% at 34% 20%, rgba(34, 98, 224, 0.24) 0%, rgba(16, 42, 108, 0.12) 48%, transparent 76%),
-    radial-gradient(40% 34% at 82% 8%, rgba(52, 211, 153, 0.08) 0%, transparent 70%),
-    linear-gradient(180deg, #06090f 0%, #070b14 60%, #05070c 100%);
-  --panel: #0e1420;
-  --panel-elevated: #131b2b;
-  --control: #172133;
-  --control-hover: #1f2d45;
-  --hero-start: #0b1430;
-  --hero-mid: #102559;
-  --hero-end: #1b439b;
-  --hero-text: #f8fbff;
-  --hero-muted: #c6d5ec;
-  --hero-accent: #c6ff57;
-  --accent: #c6ff57;
-  --accent-secondary: #a8f046;
-  --accent-hover: #d3ff7e;
-  --accent-ink: #07101a;
-  --connected: #34d399;
-  --wicket: #ff5f7e;
-  --four: #60a5fa;
-  --six: #c6ff57;
-  --extra: #fbbf24;
-  --text: #f3f6fb;
-  --muted: #9aa9c0;
-  --border: rgba(255, 255, 255, 0.08);
-  --border-strong: rgba(96, 165, 250, 0.36);
-  --shadow: 0 26px 60px rgba(0, 0, 0, 0.56);
-  --shadow-soft: 0 12px 32px rgba(0, 0, 0, 0.36);
-  --shadow-hover: 0 18px 44px rgba(0, 0, 0, 0.48);
-  --header-bg: rgba(6, 9, 15, 0.84);
-  --card-sheen: rgba(255, 255, 255, 0.08);
-  --card-top-line: rgba(255, 255, 255, 0.09);
+    radial-gradient(58% 44% at 24% 16%, rgba(244, 162, 140, 0.22) 0%, transparent 62%),
+    radial-gradient(52% 42% at 86% 8%, rgba(226, 120, 152, 0.18) 0%, transparent 60%),
+    linear-gradient(
+      180deg,
+      rgba(92, 20, 52, 0.54) 0%,
+      rgba(122, 26, 66, 0.42) 52%,
+      rgba(66, 12, 37, 0.6) 100%
+    );
+  --panel: rgba(84, 18, 48, 0.66);
+  --panel-elevated: rgba(104, 24, 58, 0.72);
+  --control: rgba(122, 32, 70, 0.64);
+  --control-hover: rgba(148, 42, 86, 0.78);
+  --hero-start: #591233;
+  --hero-mid: #8f1e4e;
+  --hero-end: #c64772;
+  --hero-text: #ffffff;
+  --hero-muted: #f7dce6;
+  --hero-accent: #ffd166;
+  --accent: #f2a28d;
+  --accent-secondary: #ffd0b5;
+  --accent-hover: #ffd9c2;
+  --accent-ink: #3b0b20;
+  --connected: #6cf0c5;
+  --wicket: #ff859d;
+  --four: #8cc4ff;
+  --six: #ffd166;
+  --extra: #ffc978;
+  --text: #fff7f9;
+  --muted: #f0d3dc;
+  --border: rgba(255, 212, 196, 0.22);
+  --border-strong: rgba(255, 208, 186, 0.44);
+  --shadow: 0 24px 56px rgba(52, 8, 28, 0.42);
+  --shadow-soft: 0 12px 30px rgba(52, 8, 28, 0.28);
+  --shadow-hover: 0 18px 42px rgba(52, 8, 28, 0.36);
+  --header-bg: rgba(75, 16, 43, 0.72);
+  --card-sheen: rgba(255, 228, 216, 0.22);
+  --card-top-line: rgba(255, 224, 208, 0.34);
 }
 
 * {
@@ -526,83 +530,70 @@ textarea:focus-visible {
 }
 
 /* =========================================================
-   Dark-Mode Obsidian Night Broadcast Theme
-   Clean deep sapphire/obsidian with subtle micro-dots and a
-   calm cobalt backlit halo behind the hero card so the warm
-   pink-red 3D cricket ball pops crisply. (Light mode untouched.)
+   Dark-Mode Deep Royal Burgundy / Wine Silk Theme
+   Zero black: velvet #4B102B–#7A1A42 silk waves with warm
+   rose-gold rim lighting matching the light silk theme.
    ========================================================= */
-[data-theme='dark'] body::before {
-  background: var(--bg);
-  animation: none;
-}
-
-[data-theme='dark'] body::after {
-  background-size: 26px 26px, 100% 100%, 100% 100%, 100% 100%;
-}
-
 [data-theme='dark'] header {
-  border-bottom-color: rgba(255, 255, 255, 0.08);
+  border-bottom-color: rgba(255, 212, 196, 0.22);
 }
 
 [data-theme='dark'] .hero-surface {
-  background:
-    radial-gradient(88% 82% at 88% 28%, rgba(225, 59, 99, 0.2), transparent 52%),
-    radial-gradient(70% 70% at 18% 0%, rgba(96, 165, 250, 0.22), transparent 55%),
-    linear-gradient(132deg, var(--hero-start) 0%, var(--hero-mid) 54%, var(--hero-end) 100%);
-  border-color: rgba(147, 197, 253, 0.24);
+  border-color: rgba(255, 208, 186, 0.36);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.22),
-    inset 0 -1px 0 rgba(0, 0, 0, 0.35),
-    0 0 56px -10px rgba(37, 99, 235, 0.42),
-    0 24px 56px rgba(0, 0, 0, 0.62);
+    inset 0 1px 0 rgba(255, 228, 214, 0.4),
+    inset 0 -1px 0 rgba(62, 10, 34, 0.28),
+    0 0 46px -8px rgba(244, 162, 140, 0.36),
+    0 24px 54px rgba(52, 8, 28, 0.46);
 }
 
 [data-theme='dark'] .panel-surface {
-  border-color: rgba(255, 255, 255, 0.08);
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
+  border-color: var(--border);
+  backdrop-filter: blur(18px) saturate(130%);
+  -webkit-backdrop-filter: blur(18px) saturate(130%);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.06),
-    0 12px 30px rgba(0, 0, 0, 0.34);
+    inset 0 1px 0 var(--card-top-line),
+    0 0 32px -12px rgba(244, 162, 140, 0.22),
+    var(--shadow-soft);
 }
 
 @media (hover: hover) {
   [data-theme='dark'] .panel-surface:hover {
-    border-color: rgba(96, 165, 250, 0.32);
+    border-color: var(--border-strong);
     box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.09),
-      0 0 32px -12px rgba(59, 130, 246, 0.28),
-      0 18px 40px rgba(0, 0, 0, 0.44);
+      inset 0 1px 0 rgba(255, 232, 220, 0.44),
+      0 0 38px -10px rgba(244, 162, 140, 0.34),
+      var(--shadow-hover);
   }
 }
 
 [data-theme='dark'] .cta-lime {
-  background: var(--accent);
+  background: linear-gradient(135deg, var(--accent) 0%, var(--accent-secondary) 100%);
   color: var(--accent-ink);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.5),
-    0 6px 20px rgba(198, 255, 87, 0.16);
+    inset 0 1px 0 rgba(255, 255, 255, 0.55),
+    0 6px 20px rgba(242, 162, 141, 0.26);
 }
 
 [data-theme='dark'] .cta-lime:disabled {
-  background: #1d283b;
-  color: #6b7d99;
+  background: rgba(255, 212, 200, 0.16);
+  color: #ebd0d9;
   opacity: 1;
   box-shadow: none;
 }
 
 [data-theme='dark'] .ball-3d-sphere {
   box-shadow:
-    inset -14px -16px 24px rgba(24, 3, 12, 0.58),
-    inset 8px 10px 20px rgba(255, 224, 232, 0.44),
-    0 0 36px -6px rgba(239, 68, 114, 0.38),
-    0 14px 32px rgba(0, 0, 0, 0.5);
+    inset -14px -16px 24px rgba(42, 6, 20, 0.52),
+    inset 8px 10px 20px rgba(255, 228, 220, 0.5),
+    0 0 34px -6px rgba(244, 162, 140, 0.42),
+    0 14px 30px rgba(52, 8, 28, 0.42);
 }
 
 [data-theme='dark'] .ball-3d-orbit {
-  border-color: rgba(147, 197, 253, 0.26);
-  border-top-color: rgba(198, 255, 87, 0.65);
-  border-bottom-color: rgba(96, 165, 250, 0.35);
+  border-color: rgba(255, 216, 198, 0.32);
+  border-top-color: rgba(255, 212, 148, 0.85);
+  border-bottom-color: rgba(242, 162, 141, 0.45);
 }
 
 @media (prefers-reduced-motion: reduce) {

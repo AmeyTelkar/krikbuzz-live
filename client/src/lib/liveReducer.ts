@@ -146,6 +146,10 @@ function updateSnapshotWithBall(snap: MatchSnapshotResponse | null, ball: BallEv
     currentOverBalls,
     lastBall: ball,
     phase: ball.innings === 2 ? 'innings2' : 'innings1',
+    // Clear stale previous-game summary & result metadata immediately when a new cycle starts
+    innings1Summary: isNewCycle ? null : snap.innings1Summary,
+    resultSummary: isNewCycle ? null : snap.resultSummary,
+    winnerTeam: isNewCycle ? null : snap.winnerTeam,
   };
 }
 
