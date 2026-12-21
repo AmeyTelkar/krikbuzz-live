@@ -105,7 +105,7 @@ export function MatchHero({
             </span>
           </div>
 
-          <p className="mt-2 font-display text-sm font-semibold text-[#FFD166] sm:text-base">
+          <p className="mt-2 font-display text-sm font-semibold text-[var(--hero-accent)] sm:text-base">
             {snapshot.chaseLine}
           </p>
 
