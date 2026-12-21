@@ -342,6 +342,15 @@ textarea:focus-visible {
   display: flex;
   align-items: center;
   justify-content: center;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  z-index: 20;
+}
+
+.ball-3d-stage.ball-3d-dragging {
+  cursor: grabbing;
 }
 
 .ball-3d-float {
