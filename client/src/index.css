@@ -43,54 +43,44 @@
 }
 
 [data-theme='dark'] {
-  --bg: #08030d;
+  --bg: #160610;
   --bg-scrim:
-    radial-gradient(62% 50% at 12% 10%, rgba(255, 46, 136, 0.24) 0%, transparent 62%),
-    radial-gradient(56% 48% at 88% 8%, rgba(0, 232, 255, 0.16) 0%, transparent 60%),
-    radial-gradient(60% 48% at 52% 96%, rgba(139, 92, 246, 0.22) 0%, transparent 64%),
+    radial-gradient(circle, rgba(255, 168, 120, 0.08) 1px, transparent 1px),
+    radial-gradient(56% 42% at 36% 24%, rgba(235, 92, 52, 0.24) 0%, rgba(178, 45, 90, 0.14) 38%, transparent 72%),
     linear-gradient(
       180deg,
-      rgba(12, 4, 20, 0.78) 0%,
-      rgba(16, 5, 24, 0.68) 52%,
-      rgba(8, 2, 14, 0.86) 100%
+      rgba(16, 4, 12, 0.84) 0%,
+      rgba(22, 6, 16, 0.78) 55%,
+      rgba(10, 3, 8, 0.9) 100%
     );
-  --panel: rgba(18, 9, 28, 0.82);
-  --panel-elevated: rgba(28, 13, 42, 0.88);
-  --control: rgba(38, 18, 56, 0.82);
-  --control-hover: rgba(58, 26, 82, 0.92);
-  --hero-start: #26051a;
-  --hero-mid: #6e0f44;
-  --hero-end: #1b184f;
+  --panel: rgba(34, 12, 24, 0.84);
+  --panel-elevated: rgba(46, 16, 32, 0.88);
+  --control: rgba(62, 22, 42, 0.82);
+  --control-hover: rgba(84, 30, 56, 0.9);
+  --hero-start: #3c061d;
+  --hero-mid: #7d1240;
+  --hero-end: #b22d5a;
   --hero-text: #ffffff;
-  --hero-muted: #f7dce8;
-  --accent: #ff4796;
-  --accent-secondary: #8b5cf6;
-  --accent-hover: #ff62a7;
-  --accent-ink: #ffffff;
-  --connected: #36f5c7;
-  --wicket: #ff5c8a;
-  --four: #4cc9ff;
+  --hero-muted: #f2d4df;
+  --accent: #f06292;
+  --accent-secondary: #ff8fb1;
+  --accent-hover: #ff7ba6;
+  --accent-ink: #240511;
+  --connected: #52e7bc;
+  --wicket: #ff6b8a;
+  --four: #6ab2ff;
   --six: #c6ff57;
-  --extra: #ffc95c;
-  --text: #fcf6f9;
-  --muted: #cab7cb;
-  --border: rgba(255, 71, 150, 0.28);
-  --border-strong: rgba(0, 232, 255, 0.56);
-  --shadow:
-    0 0 30px rgba(255, 46, 136, 0.34),
-    0 0 64px rgba(0, 232, 255, 0.14),
-    0 26px 60px rgba(0, 0, 0, 0.62);
-  --shadow-soft:
-    0 0 18px rgba(255, 46, 136, 0.11),
-    0 0 28px rgba(139, 92, 246, 0.08),
-    0 12px 32px rgba(0, 0, 0, 0.48);
-  --shadow-hover:
-    0 0 26px rgba(0, 232, 255, 0.24),
-    0 0 42px rgba(255, 46, 136, 0.2),
-    0 18px 44px rgba(0, 0, 0, 0.56);
-  --header-bg: rgba(12, 5, 20, 0.8);
-  --card-sheen: rgba(0, 232, 255, 0.16);
-  --card-top-line: rgba(0, 232, 255, 0.26);
+  --extra: #ffbe55;
+  --text: #fcf5f7;
+  --muted: #d2b6c2;
+  --border: rgba(255, 212, 228, 0.14);
+  --border-strong: rgba(240, 98, 146, 0.42);
+  --shadow: 0 26px 60px rgba(0, 0, 0, 0.56);
+  --shadow-soft: 0 12px 30px rgba(0, 0, 0, 0.36);
+  --shadow-hover: 0 20px 44px rgba(0, 0, 0, 0.48);
+  --header-bg: rgba(26, 7, 18, 0.8);
+  --card-sheen: rgba(255, 228, 238, 0.16);
+  --card-top-line: rgba(255, 230, 240, 0.16);
 }
 
 * {
@@ -538,76 +528,60 @@ textarea:focus-visible {
 }
 
 /* =========================================================
-   Dark-Mode Neon Card & Orbital Rim Lighting
-   (Light mode stays untouched.)
+   Dark-Mode Soft Warm Backlit Halo Behind Cards (Pollo-style)
+   Uses the exact previous dark-mode plum/burgundy card colors
+   with a subtle dotted background aura and warm rim glow.
    ========================================================= */
+[data-theme='dark'] body::after {
+  background-size: 24px 24px, 100% 100%, 100% 100%;
+}
+
 [data-theme='dark'] header {
-  border-bottom-color: rgba(255, 71, 150, 0.28);
-  box-shadow: 0 1px 22px rgba(255, 46, 136, 0.14);
+  border-bottom-color: rgba(255, 212, 228, 0.12);
 }
 
 [data-theme='dark'] .hero-surface {
-  border-color: rgba(255, 71, 150, 0.62);
+  border-color: rgba(255, 162, 128, 0.28);
   box-shadow:
-    inset 0 1px 0 rgba(0, 232, 255, 0.36),
-    inset 0 -1px 0 rgba(255, 71, 150, 0.3),
-    var(--shadow);
-  animation: neonHeroPulse 4.6s ease-in-out infinite;
+    inset 0 1px 0 rgba(255, 214, 198, 0.24),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.22),
+    0 0 48px -6px rgba(242, 107, 43, 0.34),
+    0 0 96px -14px rgba(196, 56, 102, 0.28),
+    0 24px 56px rgba(0, 0, 0, 0.56);
 }
 
 [data-theme='dark'] .panel-surface {
-  border-color: var(--border);
+  border-color: rgba(255, 212, 228, 0.14);
   box-shadow:
-    inset 0 1px 0 var(--card-top-line),
-    var(--shadow-soft);
+    inset 0 1px 0 rgba(255, 230, 240, 0.14),
+    0 0 36px -14px rgba(242, 107, 43, 0.2),
+    0 12px 30px rgba(0, 0, 0, 0.38);
+}
+
+@media (hover: hover) {
+  [data-theme='dark'] .panel-surface:hover {
+    border-color: rgba(255, 160, 122, 0.34);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 230, 240, 0.2),
+      0 0 44px -10px rgba(242, 107, 43, 0.3),
+      0 18px 42px rgba(0, 0, 0, 0.48);
+  }
 }
 
 [data-theme='dark'] .cta-lime {
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.38),
-    0 0 18px rgba(255, 71, 150, 0.38),
-    0 6px 18px rgba(139, 92, 246, 0.28);
-}
-
-[data-theme='dark'] .cta-lime:hover:not(:disabled) {
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.5),
-    0 0 26px rgba(255, 71, 150, 0.54),
-    0 0 38px rgba(0, 232, 255, 0.22);
+    inset 0 1px 0 rgba(255, 255, 255, 0.34),
+    0 0 22px -4px rgba(242, 107, 43, 0.38),
+    0 6px 18px rgba(0, 0, 0, 0.3);
 }
 
 [data-theme='dark'] .ball-3d-sphere {
   box-shadow:
-    inset -14px -16px 24px rgba(24, 3, 12, 0.54),
-    inset 8px 10px 20px rgba(255, 224, 232, 0.46),
-    0 0 30px rgba(255, 46, 136, 0.42),
-    0 0 54px rgba(0, 232, 255, 0.2);
-}
-
-[data-theme='dark'] .ball-3d-orbit {
-  border-color: rgba(0, 232, 255, 0.32);
-  border-top-color: rgba(0, 232, 255, 0.85);
-  border-bottom-color: rgba(255, 71, 150, 0.55);
-}
-
-@keyframes neonHeroPulse {
-  0%,
-  100% {
-    box-shadow:
-      inset 0 1px 0 rgba(0, 232, 255, 0.36),
-      inset 0 -1px 0 rgba(255, 71, 150, 0.28),
-      0 0 26px rgba(255, 46, 136, 0.32),
-      0 0 54px rgba(0, 232, 255, 0.14),
-      0 26px 60px rgba(0, 0, 0, 0.62);
-  }
-  50% {
-    box-shadow:
-      inset 0 1px 0 rgba(0, 232, 255, 0.52),
-      inset 0 -1px 0 rgba(255, 71, 150, 0.44),
-      0 0 38px rgba(255, 46, 136, 0.46),
-      0 0 74px rgba(0, 232, 255, 0.24),
-      0 26px 60px rgba(0, 0, 0, 0.64);
-  }
+    inset -14px -16px 24px rgba(28, 3, 12, 0.5),
+    inset 8px 10px 20px rgba(255, 224, 232, 0.48),
+    inset 0 0 22px rgba(255, 200, 180, 0.22),
+    0 0 32px -4px rgba(242, 107, 43, 0.36),
+    0 14px 30px rgba(20, 4, 10, 0.44);
 }
 
 @media (prefers-reduced-motion: reduce) {
