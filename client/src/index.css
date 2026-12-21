@@ -12,18 +12,18 @@
     rgba(255, 242, 238, 0.06) 50%,
     rgba(66, 8, 34, 0.08) 100%
   );
-  --panel: rgba(255, 253, 251, 0.8);
-  --panel-elevated: rgba(252, 245, 241, 0.84);
-  --control: rgba(244, 233, 229, 0.84);
-  --control-hover: rgba(235, 217, 213, 0.94);
-  --hero-start: #942950;
-  --hero-mid: #bf4c72;
-  --hero-end: #da7d8a;
+  --panel: rgba(255, 253, 251, 0.89);
+  --panel-elevated: rgba(250, 241, 237, 0.9);
+  --control: rgba(242, 229, 225, 0.86);
+  --control-hover: rgba(232, 212, 208, 0.95);
+  --hero-start: #4a0925;
+  --hero-mid: #8f1648;
+  --hero-end: #c23b68;
   --hero-text: #ffffff;
-  --hero-muted: #fff0f4;
-  --accent: #a62856;
-  --accent-secondary: #d45578;
-  --accent-hover: #8a1f47;
+  --hero-muted: #f7dce6;
+  --accent: #8f1648;
+  --accent-secondary: #c83e68;
+  --accent-hover: #731039;
   --accent-ink: #ffffff;
   --connected: #0a7a5c;
   --wicket: #b81d42;
@@ -32,14 +32,14 @@
   --extra: #9b5200;
   --text: #27171f;
   --muted: #5c434d;
-  --border: rgba(166, 40, 86, 0.13);
-  --border-strong: rgba(166, 40, 86, 0.26);
-  --shadow: 0 22px 52px rgba(148, 41, 80, 0.22), 0 6px 18px rgba(42, 6, 22, 0.08);
-  --shadow-soft: 0 12px 32px rgba(110, 28, 56, 0.1), 0 2px 8px rgba(42, 6, 22, 0.04);
-  --shadow-hover: 0 20px 44px rgba(148, 41, 80, 0.18), 0 6px 14px rgba(42, 6, 22, 0.06);
-  --header-bg: rgba(255, 249, 245, 0.72);
-  --card-sheen: rgba(255, 255, 255, 0.85);
-  --card-top-line: rgba(255, 255, 255, 0.98);
+  --border: rgba(143, 22, 72, 0.14);
+  --border-strong: rgba(143, 22, 72, 0.28);
+  --shadow: 0 26px 60px rgba(73, 8, 38, 0.34), 0 8px 20px rgba(42, 6, 22, 0.12);
+  --shadow-soft: 0 14px 36px rgba(73, 8, 38, 0.13), 0 2px 8px rgba(42, 6, 22, 0.05);
+  --shadow-hover: 0 22px 48px rgba(143, 22, 72, 0.22), 0 6px 14px rgba(42, 6, 22, 0.08);
+  --header-bg: rgba(255, 248, 242, 0.78);
+  --card-sheen: rgba(255, 255, 255, 0.8);
+  --card-top-line: rgba(255, 255, 255, 0.96);
 }
 
 [data-theme='dark'] {
@@ -163,13 +163,13 @@ body::after {
   overflow: hidden;
   border-radius: 26px;
   background:
-    radial-gradient(95% 90% at 86% 22%, rgba(255, 232, 214, 0.36), transparent 52%),
-    radial-gradient(75% 70% at 14% 0%, rgba(255, 245, 240, 0.24), transparent 55%),
+    radial-gradient(95% 90% at 86% 24%, rgba(242, 107, 43, 0.32), transparent 52%),
+    radial-gradient(75% 70% at 14% 0%, rgba(223, 212, 240, 0.16), transparent 55%),
     linear-gradient(132deg, var(--hero-start) 0%, var(--hero-mid) 52%, var(--hero-end) 100%);
-  border: 1px solid rgba(255, 255, 255, 0.38);
+  border: 1px solid rgba(255, 255, 255, 0.24);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.5),
-    inset 0 -1px 0 rgba(255, 255, 255, 0.16),
+    inset 0 1px 0 rgba(255, 255, 255, 0.36),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.16),
     var(--shadow);
   color: var(--hero-text);
   transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 220ms ease;
