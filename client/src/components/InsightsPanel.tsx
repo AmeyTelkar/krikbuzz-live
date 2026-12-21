@@ -89,23 +89,23 @@ export function InsightsPanel({
             <div className="h-[230px] w-full">
               <ResponsiveContainer width="100%" height="100%">
                 <LineChart data={wormData}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(172,187,210,0.14)" />
-                  <XAxis dataKey="over" stroke="#ACBBD2" fontSize={11} />
-                  <YAxis stroke="#ACBBD2" fontSize={11} />
+                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(143,36,54,0.12)" />
+                  <XAxis dataKey="over" stroke="#5C5354" fontSize={11} />
+                  <YAxis stroke="#5C5354" fontSize={11} />
                   <Tooltip
                     contentStyle={{
-                      backgroundColor: '#101B2E',
-                      border: '1px solid rgba(172,187,210,0.2)',
+                      backgroundColor: 'var(--panel)',
+                      border: '1px solid var(--border-strong)',
                       borderRadius: 12,
                       fontSize: 12,
-                      color: '#F5F8FF',
+                      color: 'var(--text)',
                     }}
                   />
                   <Legend wrapperStyle={{ fontSize: 11 }} />
                   <Line
                     type="monotone"
                     dataKey={innings1.battingShort}
-                    stroke="#59A8FF"
+                    stroke="#8F2436"
                     strokeWidth={2.5}
                     dot={false}
                     connectNulls
@@ -114,7 +114,7 @@ export function InsightsPanel({
                     <Line
                       type="monotone"
                       dataKey={innings2.battingShort}
-                      stroke="#C6FF57"
+                      stroke="#E55C24"
                       strokeWidth={2.5}
                       dot={false}
                       connectNulls
@@ -132,19 +132,19 @@ export function InsightsPanel({
             <div className="h-[200px] w-full">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={barData}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(172,187,210,0.14)" />
-                  <XAxis dataKey="over" stroke="#ACBBD2" fontSize={11} />
-                  <YAxis stroke="#ACBBD2" fontSize={11} />
+                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(143,36,54,0.12)" />
+                  <XAxis dataKey="over" stroke="#5C5354" fontSize={11} />
+                  <YAxis stroke="#5C5354" fontSize={11} />
                   <Tooltip
                     contentStyle={{
-                      backgroundColor: '#101B2E',
-                      border: '1px solid rgba(172,187,210,0.2)',
+                      backgroundColor: 'var(--panel)',
+                      border: '1px solid var(--border-strong)',
                       borderRadius: 12,
                       fontSize: 12,
-                      color: '#F5F8FF',
+                      color: 'var(--text)',
                     }}
                   />
-                  <Bar dataKey="runs" fill="#52E7BC" radius={[6, 6, 0, 0]} />
+                  <Bar dataKey="runs" fill="#8F2436" radius={[6, 6, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             </div>

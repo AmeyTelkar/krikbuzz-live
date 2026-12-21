@@ -84,9 +84,9 @@ export function MatchHero({
         </div>
       </div>
 
-      {/* Main score + cricket ball art */}
+      {/* Main score + 3D cricket ball */}
       <div className="relative z-10 mt-3 grid grid-cols-[1fr_auto] items-center gap-3">
-        <div className="min-w-0 rounded-2xl bg-gradient-to-r from-[#060E24]/60 via-[#060E24]/30 to-transparent p-2 -ml-2">
+        <div className="min-w-0 rounded-2xl bg-gradient-to-r from-[#1A0810]/55 via-[#1A0810]/25 to-transparent p-2.5 -ml-2">
           <div className="flex items-baseline gap-2.5">
             <motion.span
               key={`score-${snapshot.score.runs}-${snapshot.score.wickets}`}
@@ -105,7 +105,7 @@ export function MatchHero({
             </span>
           </div>
 
-          <p className="mt-2 font-display text-sm font-semibold text-[#C6FF57] sm:text-base">
+          <p className="mt-2 font-display text-sm font-semibold text-[#FFD166] sm:text-base">
             {snapshot.chaseLine}
           </p>
 
@@ -134,8 +134,11 @@ export function MatchHero({
           </dl>
         </div>
 
-        {/* Keep cricket ball illustration completely clear of numbers on narrow phones */}
-        <CricketBallArt className="h-[106px] w-[112px] shrink-0 select-none sm:h-[156px] sm:w-[172px]" />
+        {/* 3D spinning leather cricket ball — speeds up on 4 / 6 / W! */}
+        <CricketBallArt
+          spinFast={Boolean(lastEventFlash)}
+          className="h-[112px] w-[112px] shrink-0 select-none sm:h-[164px] sm:w-[164px]"
+        />
       </div>
 
       {/* Crease batters & current bowler */}

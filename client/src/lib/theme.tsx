@@ -12,15 +12,15 @@ const ThemeContext = createContext<ThemeContextValue | null>(null);
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const [theme, setTheme] = useState<Theme>(() => {
     if (typeof document !== 'undefined') {
-      return document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark';
+      return document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
     }
-    return 'dark';
+    return 'light';
   });
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
     const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute('content', theme === 'light' ? '#F3F6FB' : '#060B16');
+    if (meta) meta.setAttribute('content', theme === 'light' ? '#FAF7F4' : '#0B1426');
     try {
       localStorage.setItem('krikbuzz-theme', theme);
     } catch {

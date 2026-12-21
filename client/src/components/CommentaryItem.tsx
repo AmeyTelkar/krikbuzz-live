@@ -5,13 +5,13 @@ import type { BallEvent } from '@krikbuzz/shared';
 type FeedFilter = 'all' | 'boundaries' | 'wickets';
 
 function outcomeTile(ball: BallEvent): { label: string; cls: string } {
-  if (ball.wicket) return { label: 'W', cls: 'bg-[#FF627B] text-[#07101A]' };
-  if (ball.extras.type === 'wide') return { label: 'Wd', cls: 'bg-[#FFBE55]/25 text-[#FFD080]' };
-  if (ball.extras.type === 'noball') return { label: 'Nb', cls: 'bg-[#FFBE55]/25 text-[#FFD080]' };
+  if (ball.wicket) return { label: 'W', cls: 'bg-[#C81E45] text-white' };
+  if (ball.extras.type === 'wide') return { label: 'Wd', cls: 'bg-[#FFF3DC] text-[#8A4A00] border border-[#E6B86A]' };
+  if (ball.extras.type === 'noball') return { label: 'Nb', cls: 'bg-[#FFF3DC] text-[#8A4A00] border border-[#E6B86A]' };
   if (ball.extras.type === 'bye') return { label: `${ball.extras.runs}B`, cls: 'bg-[var(--control)] text-[var(--text)]' };
   if (ball.extras.type === 'legbye') return { label: `${ball.extras.runs}Lb`, cls: 'bg-[var(--control)] text-[var(--text)]' };
-  if (ball.batRuns === 6) return { label: '6', cls: 'bg-[#C6FF57] text-[#07101A]' };
-  if (ball.batRuns === 4) return { label: '4', cls: 'bg-[#59A8FF] text-[#06101F]' };
+  if (ball.batRuns === 6) return { label: '6', cls: 'bg-[#157347] text-white' };
+  if (ball.batRuns === 4) return { label: '4', cls: 'bg-[#1659B5] text-white' };
   if (ball.batRuns === 0) return { label: '•', cls: 'bg-[var(--control)] text-[var(--muted)]' };
   return { label: String(ball.batRuns), cls: 'bg-[var(--control)] text-[var(--text)]' };
 }

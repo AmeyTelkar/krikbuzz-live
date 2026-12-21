@@ -4,8 +4,8 @@
   "description": "Mobile-first live simulated T20 cricket match centre.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#060B16",
-  "theme_color": "#060B16",
+  "background_color": "#FAF7F4",
+  "theme_color": "#8F2436",
   "icons": [
     {
       "src": "/favicon.svg",

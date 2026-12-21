@@ -1,7 +1,8 @@
 import { lazy, Suspense, useCallback, useState } from 'react';
 import { Link, Route, Routes, useParams } from 'react-router-dom';
-import { LogOut, Shield, Calendar } from 'lucide-react';
+import { Moon, Sun, LogOut, Shield, Calendar } from 'lucide-react';
 import { useAuth } from './lib/auth';
+import { useTheme } from './lib/theme';
 import { BrandMark } from './components/Graphics';
 import { AuthSheet } from './components/AuthSheet';
 import { ErrorBoundary } from './components/ErrorBoundary';
@@ -20,6 +21,7 @@ function MatchDetailWrapper({ onConnectionChange }: { onConnectionChange: (n: Re
 
 export function App() {
   const { user, isAuthenticated, openAuth, logout } = useAuth();
+  const { theme, toggleTheme } = useTheme();
   const [headerPill, setHeaderPill] = useState<React.ReactNode>(null);
 
   const handlePill = useCallback((node: React.ReactNode) => {
@@ -59,6 +61,19 @@ export function App() {
 
             <div className="flex items-center gap-2 shrink-0">
               <div className="hidden xs:block sm:block">{headerPill}</div>
+
+              <button
+                type="button"
+                onClick={toggleTheme}
+                aria-label={`Switch to ${theme === 'light' ? 'dark' : 'light'} theme`}
+                className="control-btn h-9 w-9 flex items-center justify-center"
+              >
+                {theme === 'light' ? (
+                  <Moon className="h-4 w-4" aria-hidden="true" />
+                ) : (
+                  <Sun className="h-4 w-4" aria-hidden="true" />
+                )}
+              </button>
 
               {isAuthenticated && user ? (
                 <div className="flex items-center gap-1.5">

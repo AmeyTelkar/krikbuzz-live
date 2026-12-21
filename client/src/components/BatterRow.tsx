@@ -13,7 +13,7 @@ export function BatterRow({
         <span className="truncate font-medium text-[#F5F8FF]">{batter.name}</span>
         {onStrike && (
           <span
-            className="inline-flex shrink-0 items-center gap-1 rounded bg-[#C6FF57]/20 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-[#C6FF57]"
+            className="inline-flex shrink-0 items-center gap-1 rounded bg-[#FFD166]/22 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-[#FFD166]"
             aria-label="on strike"
           >
             ★

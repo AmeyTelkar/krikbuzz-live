@@ -42,7 +42,7 @@ function chipMeta(ball: BallEvent): { label: string; aria: string; cls: string }
     return {
       label: '6',
       aria: 'Six runs',
-      cls: 'bg-[#C6FF57] text-[#07101A] border-[#D9FF8A]',
+      cls: 'bg-[#FFD166] text-[#1A0D06] border-[#FFE49E]',
     };
   }
   if (ball.batRuns === 4) {
