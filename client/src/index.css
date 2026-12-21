@@ -47,56 +47,53 @@
 }
 
 [data-theme='dark'] {
-  /* Night cricket stadium theme: glowing cyan floodlights, mowed emerald
-     outfield, warm amber tier bokeh, and frosted broadcast glass. */
-  --bg: #071923;
-  --bg-scrim:
-    radial-gradient(60% 44% at 14% 16%, rgba(86, 204, 242, 0.14) 0%, transparent 62%),
-    radial-gradient(60% 44% at 86% 16%, rgba(86, 204, 242, 0.14) 0%, transparent 62%),
-    radial-gradient(52% 36% at 50% 56%, rgba(245, 178, 76, 0.08) 0%, transparent 66%),
-    linear-gradient(
-      180deg,
-      rgba(5, 18, 28, 0.54) 0%,
-      rgba(6, 24, 34, 0.30) 44%,
-      rgba(5, 22, 24, 0.38) 78%,
-      rgba(4, 15, 19, 0.64) 100%
-    );
-  --panel: rgba(8, 27, 38, 0.72);
-  --panel-elevated: rgba(12, 36, 49, 0.82);
-  --control: rgba(16, 46, 61, 0.78);
-  --control-hover: rgba(24, 62, 80, 0.9);
-  --hero-start: rgba(7, 34, 49, 0.86);
-  --hero-mid: rgba(10, 56, 68, 0.80);
-  --hero-end: rgba(10, 65, 58, 0.80);
-  --hero-text: #f4fbfe;
-  --hero-muted: #cce3ea;
-  --hero-accent: #ffcf6e;
-  --hero-score-scrim-from: rgba(4, 20, 30, 0.54);
-  --hero-score-scrim-via: rgba(6, 30, 40, 0.22);
-  --hero-crease-bg: rgba(4, 20, 29, 0.48);
-  --accent: #f4b950;
-  --accent-secondary: #ec8f36;
-  --accent-hover: #ffca6b;
-  --accent-ink: #061822;
-  --connected: #34d399;
-  --wicket: #ff6b85;
-  --four: #60c5ff;
-  --six: #ffd166;
-  --extra: #f7b05b;
-  --text: #f1f8fb;
-  --muted: #b7d0da;
-  --border: rgba(145, 214, 232, 0.24);
-  --border-strong: rgba(244, 185, 80, 0.48);
+  /* Alternate theme: warm sunlit sandstone-peach plaster & velvet crimson-red
+     (matched to user reference wallpaper and /images/cricket-plaster-crimson.jpg). */
+  --bg: #edd0af;
+  --bg-scrim: linear-gradient(
+    180deg,
+    rgba(252, 236, 214, 0.14) 0%,
+    rgba(244, 216, 182, 0.04) 52%,
+    rgba(128, 10, 26, 0.05) 100%
+  );
+  --panel: rgba(255, 249, 240, 0.84);
+  --panel-elevated: rgba(252, 239, 222, 0.9);
+  --control: rgba(240, 217, 190, 0.84);
+  --control-hover: rgba(232, 200, 164, 0.96);
+  --hero-start: #5d0512;
+  --hero-mid: #980a1e;
+  --hero-end: #c41830;
+  --hero-text: #fffaf5;
+  --hero-muted: #f9d8d5;
+  --hero-accent: #ffe08a;
+  --hero-score-scrim-from: rgba(54, 4, 12, 0.56);
+  --hero-score-scrim-via: rgba(54, 4, 12, 0.24);
+  --hero-crease-bg: rgba(48, 4, 11, 0.44);
+  --accent: #a80d22;
+  --accent-secondary: #cf1b32;
+  --accent-hover: #89091b;
+  --accent-ink: #fffaf5;
+  --connected: #0a7a5c;
+  --wicket: #b80f28;
+  --four: #1659b5;
+  --six: #157347;
+  --extra: #9b5200;
+  --text: #2a1414;
+  --muted: #663d3d;
+  --border: rgba(152, 10, 30, 0.16);
+  --border-strong: rgba(168, 13, 34, 0.34);
   --shadow:
-    0 24px 56px rgba(2, 10, 16, 0.54),
-    0 0 42px rgba(86, 204, 242, 0.16);
-  --shadow-soft: 0 12px 32px -6px rgba(2, 10, 16, 0.46);
+    0 26px 56px rgba(96, 8, 20, 0.3),
+    0 8px 20px rgba(74, 24, 14, 0.12);
+  --shadow-soft:
+    0 12px 32px rgba(102, 22, 18, 0.12),
+    0 2px 8px rgba(74, 24, 14, 0.05);
   --shadow-hover:
-    0 18px 42px rgba(2, 10, 16, 0.54),
-    0 0 30px rgba(86, 204, 242, 0.2);
-  --header-bg: rgba(5, 20, 30, 0.76);
-  --card-sheen: rgba(190, 238, 252, 0.16);
-  --card-top-line: rgba(212, 246, 255, 0.22);
+    0 20px 44px rgba(138, 12, 28, 0.2),
+    0 6px 14px rgba(74, 24, 14, 0.08);
+  --header-bg: rgba(248, 226, 198, 0.78);
+  --card-sheen: rgba(255, 250, 240, 0.78);
+  --card-top-line: rgba(255, 252, 246, 0.92);
 }
 
 * {
@@ -108,7 +105,6 @@ body {
   margin: 0;
   padding: 0;
   min-height: 100%;
-  background-color: var(--bg);
   color: var(--text);
   font-family: 'Inter', system-ui, -apple-system, sans-serif;
   -webkit-font-smoothing: antialiased;
@@ -117,7 +113,9 @@ body {
 
 body {
   position: relative;
+  isolation: isolate;
   min-height: 100vh;
+  background-color: var(--bg);
 }
 
 /* Fixed GPU-composited silk wave backdrop (zero mobile scroll jitter!) */
@@ -557,49 +555,36 @@ textarea:focus-visible {
 }
 
 /* =========================================================
-   Dark-Mode Night Cricket Stadium Glass Theme
-   (Uses original generated /images/cricket-stadium-dark.jpg with
-    floodlight-cyan glass rims and warm stadium-amber accents.
-    Light mode stays strictly untouched.)
+   Alternate Theme: Warm Sandstone-Peach Plaster & Crimson
+   (Uses /images/cricket-plaster-crimson.jpg anchored right-bottom
+    so the crimson cricket accents stay cleanly framed.)
    ========================================================= */
 [data-theme='dark'] body::before {
-  background: var(--bg) url('/images/cricket-stadium-dark.jpg') center center / cover no-repeat;
-  transform: scale(1.04);
-  animation: stadiumDrift 28s ease-in-out infinite alternate;
-}
-
-@keyframes stadiumDrift {
-  0% {
-    transform: scale(1.04) translate3d(0%, 0%, 0);
-  }
-  100% {
-    transform: scale(1.08) translate3d(0%, -1.2%, 0);
-  }
+  background: var(--bg) url('/images/cricket-plaster-crimson.jpg') right bottom / cover no-repeat;
+  transform: none;
+  animation: none;
 }
 
 [data-theme='dark'] header {
-  border-bottom-color: rgba(145, 214, 232, 0.2);
+  border-bottom-color: rgba(152, 10, 30, 0.18);
 }
 
 [data-theme='dark'] .hero-surface {
   background:
-    radial-gradient(62% 88% at 88% 42%, rgba(244, 185, 80, 0.22), transparent 56%),
-    radial-gradient(72% 76% at 12% 0%, rgba(86, 204, 242, 0.2), transparent 58%),
-    linear-gradient(132deg, var(--hero-start) 0%, var(--hero-mid) 54%, var(--hero-end) 100%);
-  backdrop-filter: blur(16px) saturate(140%);
-  -webkit-backdrop-filter: blur(16px) saturate(140%);
-  border-color: rgba(145, 224, 242, 0.3);
+    radial-gradient(88% 82% at 88% 24%, rgba(255, 198, 125, 0.24), transparent 54%),
+    radial-gradient(72% 72% at 14% 0%, rgba(255, 232, 214, 0.14), transparent 56%),
+    linear-gradient(132deg, var(--hero-start) 0%, var(--hero-mid) 52%, var(--hero-end) 100%);
+  border-color: rgba(255, 235, 220, 0.28);
   box-shadow:
-    inset 0 1px 0 rgba(220, 248, 255, 0.3),
-    inset 0 -1px 0 rgba(2, 12, 18, 0.32),
-    0 0 44px rgba(86, 204, 242, 0.16),
-    0 24px 54px rgba(2, 10, 16, 0.56);
+    inset 0 1px 0 rgba(255, 240, 226, 0.36),
+    inset 0 -1px 0 rgba(38, 2, 8, 0.22),
+    var(--shadow);
 }
 
 [data-theme='dark'] .panel-surface {
   border-color: var(--border);
-  backdrop-filter: blur(14px) saturate(135%);
-  -webkit-backdrop-filter: blur(14px) saturate(135%);
+  backdrop-filter: blur(16px) saturate(130%);
+  -webkit-backdrop-filter: blur(16px) saturate(130%);
   box-shadow:
     inset 0 1px 0 var(--card-top-line),
     var(--shadow-soft);
@@ -609,39 +594,38 @@ textarea:focus-visible {
   [data-theme='dark'] .panel-surface:hover {
     border-color: var(--border-strong);
     box-shadow:
-      inset 0 1px 0 rgba(220, 248, 255, 0.28),
-      0 0 28px rgba(244, 185, 80, 0.16),
+      inset 0 1px 0 var(--card-top-line),
       var(--shadow-hover);
   }
 }
 
 [data-theme='dark'] .cta-lime {
-  background: linear-gradient(135deg, #f6c058 0%, #ec8f36 100%);
-  color: #061822;
+  background: linear-gradient(135deg, #980a1e 0%, #cf1b32 100%);
+  color: #fffaf5;
   box-shadow:
-    inset 0 1px 0 rgba(255, 250, 232, 0.55),
-    0 0 22px rgba(244, 185, 80, 0.28);
+    inset 0 1px 0 rgba(255, 242, 234, 0.38),
+    0 6px 18px rgba(152, 10, 30, 0.28);
 }
 
 [data-theme='dark'] .cta-lime:disabled {
-  background: rgba(24, 58, 72, 0.72);
-  color: #8ca9b6;
-  opacity: 1;
+  background: rgba(168, 13, 34, 0.26);
+  color: #fffaf5;
+  opacity: 0.72;
   box-shadow: none;
 }
 
 [data-theme='dark'] .ball-3d-sphere {
   box-shadow:
     inset -14px -16px 24px rgba(28, 3, 12, 0.5),
-    inset 8px 10px 20px rgba(255, 224, 232, 0.5),
-    0 0 38px -6px rgba(244, 185, 80, 0.42),
-    0 14px 30px rgba(2, 10, 16, 0.48);
+    inset 8px 10px 20px rgba(255, 228, 220, 0.52),
+    0 0 34px -6px rgba(255, 210, 150, 0.36),
+    0 14px 30px rgba(56, 6, 16, 0.34);
 }
 
 [data-theme='dark'] .ball-3d-orbit {
-  border-color: rgba(212, 246, 255, 0.26);
-  border-top-color: rgba(255, 207, 110, 0.85);
-  border-bottom-color: rgba(86, 204, 242, 0.48);
+  border-color: rgba(255, 242, 232, 0.28);
+  border-top-color: rgba(255, 224, 138, 0.85);
+  border-bottom-color: rgba(255, 196, 158, 0.42);
 }
 
 @media (prefers-reduced-motion: reduce) {

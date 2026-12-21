@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useState } from 'react';
 import { Link, Route, Routes, useParams } from 'react-router-dom';
-import { Moon, Sun, LogOut, Shield, Calendar } from 'lucide-react';
+import { Palette, LogOut, Shield, Calendar } from 'lucide-react';
 import { useAuth } from './lib/auth';
 import { useTheme } from './lib/theme';
 import { BrandMark } from './components/Graphics';
@@ -65,14 +65,11 @@ export function App() {
               <button
                 type="button"
                 onClick={toggleTheme}
-                aria-label={`Switch to ${theme === 'light' ? 'dark' : 'light'} theme`}
+                aria-label={`Switch to ${theme === 'light' ? 'sandstone crimson' : 'silk wave'} theme`}
+                title={theme === 'light' ? 'Switch to sandstone crimson theme' : 'Switch to silk wave theme'}
                 className="control-btn h-9 w-9 flex items-center justify-center"
               >
-                {theme === 'light' ? (
-                  <Moon className="h-4 w-4" aria-hidden="true" />
-                ) : (
-                  <Sun className="h-4 w-4" aria-hidden="true" />
-                )}
+                <Palette className="h-4 w-4" aria-hidden="true" />
               </button>
 
               {isAuthenticated && user ? (
