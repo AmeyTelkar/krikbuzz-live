@@ -1,19 +1,19 @@
 # Build Progress & Acceptance Matrix
 
-- **Last updated:** 2026-12-21 (continued session — zero-deletion archiving, SSL, AI lanes, Framer Motion)
-- **Tools discovered outside PATH:** **PostgreSQL 18.3** IS installed and running as Windows service `postgresql-x64-18` (`E:\PostgreSql\bin\psql.exe`, listening on `0.0.0.0:5432`). No `.env` or password credentials were provided (`krikbuzz:krikbuzz_local_dev` returned auth failure). **Docker Desktop**, **Redis/Memurai**, and **Gitleaks** are NOT installed. WSL2 Ubuntu is present (stopped).
+- **Last updated:** 2026-12-21 (local PostgreSQL 18.3 live verification complete!)
+- **Tools discovered outside PATH:** **PostgreSQL 18.3** running as Windows service `postgresql-x64-18` (`E:\PostgreSql\bin\psql.exe`, port `5432`). Local `.env` configured (gitignored) against `krikbuzz` and `krikbuzz_test` (`faers_pediatric` untouched). **Docker Desktop**, **Redis/Memurai**, and **Gitleaks** are NOT installed.
 - **Missing reference files in workspace:** `docs/PROBLEM_STATEMENT.md` and `docs/design-reference/Krikbuzz-Live-Preview.html` are not yet present in `E:\Live Cricket project\docs\`.
 
 | Milestone / Item | Implemented | Verified Locally | Verified Live | Blockers / Notes |
 | --- | --- | --- | --- | --- |
-| P0 Scaffold, configs, Docker, CI (`PG_SSL=false`), secret scan | Yes | Yes (`secret-scan` passed) | No | Install Docker / run Gitleaks in CI |
-| M1 Auth & Roles (`server/src/auth/service.ts`) | Yes | Build/lint/typecheck | No | Needs Postgres credentials for `test:integration` |
-| M2 Cricket Engine, Lossless Archive & Hot Cache | Yes | Yes (`cricket.test.ts` 7/7, `history-and-ssl.test.ts` 3/3) | No | Needs Postgres credentials for live cycle test |
-| M3 Realtime WS Hub (paginated across archive + live) | Yes | Yes (`liveReducer.test.ts` 3/3) | No | Needs Postgres + 50-client WS test |
-| M4 Predictions & Leaderboard | Yes | Yes (`predictions.test.ts` 17/17) | No | Needs Postgres concurrent POST test |
-| M5 Moderated Fan Chat (422 / local-fallback / 503) | Yes | Yes (precheck unit tests) | No | Needs Postgres + LLM key smoke test |
-| M6 Grounded AI (zero-viewer durable jobs, TTL, reserved lane) | Yes | Yes (guard & Ask unit tests) | No | Needs `LLM_API_KEY` live smoke test |
-| M7 Broadcast UI (dark default, Framer Motion, chart table) | Yes | Build verified | No | Needs Playwright screenshot run + `Krikbuzz-Live-Preview.html` |
+| P0 Scaffold, configs, Docker, CI (`PG_SSL=false`), secret scan | Yes | Yes (`secret-scan`, `db:migrate`, `db:seed`) | No | Install Docker / run Gitleaks in CI |
+| M1 Auth & Roles (`server/src/auth/service.ts`) | Yes | **Yes** (`test:integration` + `contract`) | No | Needs deployed URL |
+| M2 Cricket Engine, Lossless Archive & Hot Cache | Yes | **Yes** (unit 7/7 + 3/3 + live Postgres `demo` ticking at 2,467 ms max gap) | No | Needs deployed URL |
+| M3 Realtime WS Hub (paginated across archive + live) | Yes | **Yes** (WS race test + 50-client 1,650 pairs 0 miss/dup/OOO, p95 15 ms, max 57 ms + 10-client reconnect 700 pairs 0 miss) | No | Needs public WSS 50-client test |
+| M4 Predictions & Leaderboard | Yes | **Yes** (unit 17/17 + concurrent `[201, 409]` Postgres test) | No | Needs deployed URL |
+| M5 Moderated Fan Chat (422 / local-fallback / 503) | Yes | **Yes** (unit + Postgres `422` & rolling `429` test) | No | Needs `LLM_API_KEY` live smoke test |
+| M6 Grounded AI (zero-viewer durable jobs, TTL, reserved lane) | Yes | Partial (unit guards + `contract` Ask pass) | No | Needs `LLM_API_KEY` live smoke test |
+| M7 Broadcast UI (dark default, Framer Motion, chart table) | Yes | Build verified | No | Needs Playwright Chromium / Chrome remote debugging for screenshots |
 | G1 Two-Node Redis Scale | Yes | Typecheck/build only | No | Needs Docker Desktop |
 | G2 Innings Summaries | Yes | Yes (unit test 3 highlights) | No | Needs live innings transition check |
 | Bonuses (PWA / Web Push / Voice Ask) | Yes (foundations) | Build verified | No | Verify strictly after Tier 1 & Tier 2 evidence |

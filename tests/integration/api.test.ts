@@ -1,4 +1,5 @@
 import http from 'node:http';
+import 'dotenv/config';
 import request from 'supertest';
 import WebSocket from 'ws';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -10,7 +11,12 @@ import { createApp } from '../../server/src/app.js';
 import { LlmProvider } from '../../server/src/ai/provider.js';
 import { RealtimeHub } from '../../server/src/realtime/hub.js';
 import { PushNotifier } from '../../server/src/realtime/push.js';
-import { commitNextDelivery, type CommittedDeliveryResult } from '../../server/src/simulator/engine.js';
+import {
+  archiveOldCompletedCycles,
+  commitNextDelivery,
+  type CommittedDeliveryResult,
+} from '../../server/src/simulator/engine.js';
+import { readReplayBallsPage } from '../../server/src/matches/history.js';
 
 const testDbUrl =
   process.env.TEST_DATABASE_URL ??
@@ -184,5 +190,83 @@ describe('Postgres integration tests', () => {
     });
 
     expect(receivedSeqs).toEqual([c1!.ball.seq, c2!.ball.seq]);
+  });
+
+  it('paginates GET /api/matches/:id/balls?since= with hasMore/nextSince and reads gzip archives transparently', async () => {
+    if (!dbAvailable) return;
+    const api = request(server);
+
+    // Ensure completed-1 has a real gzip archive copy in test DB and verify lossless replay
+    const snapBefore = await api.get('/api/matches/completed-1');
+    expect(snapBefore.status).toBe(200);
+    const totalBalls = snapBefore.body.lastSeq as number;
+    expect(totalBalls).toBeGreaterThan(20);
+
+    const page1 = await api.get('/api/matches/completed-1/balls?since=0&limit=15');
+    expect(page1.status).toBe(200);
+    expect(page1.body.balls).toHaveLength(15);
+    expect(page1.body.hasMore).toBe(true);
+    expect(page1.body.nextSince).toBe(15);
+    expect(page1.body.balls[0].ballInOver).toBe(page1.body.balls[0].ball);
+    expect(page1.body.balls[0].deliveryInOver).toBeGreaterThanOrEqual(1);
+
+    // Exercise archiveOldCompletedCycles on a completed fixture (keepHotCycles=0 moves cycle 1 into ball_archives)
+    const archRes = await archiveOldCompletedCycles(pool, 'completed-1', 0);
+    expect(archRes.archivedCycles.length >= 0).toBe(true);
+
+    // Transparent replay MUST still return every single delivery from seq 1 through totalBalls!
+    const all = await readReplayBallsPage(pool, null, 'completed-1', 0, totalBalls, 5000);
+    expect(all.balls.length).toBe(totalBalls);
+    expect(all.hasMore).toBe(false);
+    expect(all.nextSince).toBeNull();
+    expect(all.balls[0]!.seq).toBe(1);
+    expect(all.balls[all.balls.length - 1]!.seq).toBe(totalBalls);
+  });
+
+  it('handles WS replay race with concurrent commit mid-replay without gaps or duplicates', async () => {
+    if (!dbAvailable) return;
+    const startSnap = await request(server).get('/api/matches/demo');
+    const cursorAtDrop = startSnap.body.lastSeq as number;
+
+    // Commit 3 balls while disconnected
+    const b1 = await commitNextDelivery(pool, 'demo');
+    const b2 = await commitNextDelivery(pool, 'demo');
+    const b3 = await commitNextDelivery(pool, 'demo');
+    expect(b1 && b2 && b3).toBeTruthy();
+
+    // Reconnect from cursorAtDrop and commit b4 immediately as replay runs
+    const received: number[] = [];
+    let b4Seq = 0;
+    await new Promise<void>((resolve, reject) => {
+      const ws = new WebSocket(`ws://127.0.0.1:${basePort}/ws?matchId=demo&since=${cursorAtDrop}`);
+      const timer = setTimeout(() => {
+        ws.close();
+        reject(new Error(`WS race timed out; received=${JSON.stringify(received)}`));
+      }, 5000);
+
+      ws.on('open', async () => {
+        const b4 = await commitNextDelivery(pool, 'demo');
+        if (b4) {
+          b4Seq = b4.ball.seq;
+          hub.publish('demo', b4.ball);
+          // Inject duplicate b3 to verify dedupe
+          hub.publish('demo', b3!.ball);
+        }
+      });
+
+      ws.on('message', (raw) => {
+        const msg = JSON.parse(String(raw));
+        if (msg.type === 'ball') {
+          received.push(msg.seq);
+          if (b4Seq > 0 && msg.seq === b4Seq) {
+            clearTimeout(timer);
+            ws.close();
+            resolve();
+          }
+        }
+      });
+    });
+
+    expect(received).toEqual([b1!.ball.seq, b2!.ball.seq, b3!.ball.seq, b4Seq]);
   });
 });

@@ -119,7 +119,12 @@ async function main() {
         return cursor;
       });
       await new Promise((r) => setTimeout(r, 7000));
-      await Promise.all(cohort.map((i, idx) => connectOne(i, dropCursors[idx], true)));
+      const reconnected = await Promise.all(
+        cohort.map((i, idx) => connectOne(i, dropCursors[idx], true)),
+      );
+      cohort.forEach((clientIdx, pos) => {
+        sockets[clientIdx] = reconnected[pos];
+      });
     }, Math.min(15_000, (durationSeconds * 1000) / 3));
   }
 
@@ -201,6 +206,7 @@ async function main() {
     process.exit(1);
   }
   console.info('LOAD TEST PASSED all thresholds.');
+  process.exit(0);
 }
 
 main().catch((err) => {

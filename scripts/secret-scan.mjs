@@ -48,7 +48,12 @@ function walk(dir) {
       if (/\.(png|jpg|jpeg|svg|woff2?|ttf|ico|webp)$/i.test(entry.name)) continue;
       const fullPath = path.join(dir, entry.name);
       if (entry.name === '.env') {
-        findings.push({ file: path.relative(ROOT, fullPath), rule: 'Committed .env file present' });
+        const tracked = spawnSync('git', ['ls-files', '--error-unmatch', path.relative(ROOT, fullPath)], {
+          stdio: 'ignore',
+        });
+        if (tracked.status === 0) {
+          findings.push({ file: path.relative(ROOT, fullPath), rule: 'Committed .env file present' });
+        }
         continue;
       }
       const stat = fs.statSync(fullPath);
