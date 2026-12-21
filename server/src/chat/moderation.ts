@@ -106,7 +106,7 @@ export async function moderateChatMessage(
       const res = await llm.complete({
         purpose: 'moderation',
         jsonMode: true,
-        maxTokens: 120,
+        maxTokens: 220,
         temperature: 0,
         system: [
           'You are a strict, fair cricket fan-chat moderator.',

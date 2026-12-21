@@ -508,7 +508,7 @@ export async function answerMatchQuestion(opts: {
         const res = await opts.llm.complete({
           purpose: 'ask',
           jsonMode: true,
-          maxTokens: 120,
+          maxTokens: 220,
           temperature: 0,
           system: [
             'You are a strict intent classifier for a live cricket match Q&A engine.',

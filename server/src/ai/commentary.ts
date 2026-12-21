@@ -210,7 +210,7 @@ export class CommentaryWorker {
           const res = await this.opts.llm.complete({
             purpose: 'commentary',
             jsonMode: true,
-            maxTokens: 120 * balls.length,
+            maxTokens: Math.max(400, 160 * balls.length),
             temperature: 0.35,
             system: [
               'Write one crisp, factual cricket commentary line per delivery (max 22 words each).',
