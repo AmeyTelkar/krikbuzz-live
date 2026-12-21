@@ -1,0 +1,46 @@
+{
+  "name": "krikbuzz-live",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "shared",
+    "server",
+    "client"
+  ],
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "scripts": {
+    "dev": "concurrently -n server,client -c cyan,green \"npm --workspace server run dev\" \"npm --workspace client run dev\"",
+    "build": "npm --workspace shared run build && npm --workspace server run build && npm --workspace client run build",
+    "start": "node server/dist/index.js",
+    "lint": "eslint shared/src server/src client/src tests",
+    "typecheck": "npm --workspace shared run typecheck && npm --workspace server run typecheck && npm --workspace client run typecheck",
+    "db:migrate": "npm --workspace server run db:migrate",
+    "db:seed": "npm --workspace server run db:seed",
+    "test": "vitest run tests/unit",
+    "test:integration": "vitest run tests/integration",
+    "test:contract": "node scripts/contract.mjs",
+    "test:realtime": "node scripts/loadtest.mjs --clients 50 --seconds 90",
+    "test:e2e": "playwright test",
+    "contract": "node scripts/contract.mjs",
+    "loadtest": "node scripts/loadtest.mjs",
+    "secret-scan": "node scripts/secret-scan.mjs",
+    "verify": "npm run secret-scan && npm run typecheck && npm run lint && npm run test && npm run build"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@playwright/test": "^1.66.1",
+    "@types/node": "^22.15.0",
+    "@types/supertest": "^7.2.1",
+    "concurrently": "^9.1.2",
+    "eslint": "^10.17.0",
+    "prettier": "^3.10.3",
+    "supertest": "^7.3.2",
+    "typescript": "^5.8.3",
+    "typescript-eslint": "^8.76.0",
+    "vitest": "^3.2.4",
+    "ws": "^8.23.4"
+  }
+}

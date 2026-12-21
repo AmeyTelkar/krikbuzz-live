@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#060B16" />
+    <meta
+      name="description"
+      content="Krikbuzz Live — Real-time simulated T20 match centre with sub-second WebSocket commentary, next-over predictions, moderated fan chat, and grounded match Q&A."
+    />
+    <meta property="og:title" content="Krikbuzz Live — Simulated T20 Match Centre" />
+    <meta
+      property="og:description"
+      content="Watch ball-by-ball live cricket, predict the next over, join moderated fan chat, and ask grounded questions from real stored deliveries."
+    />
+    <meta property="og:type" content="website" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <title>Krikbuzz Live — Live T20 Match Centre</title>
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem('krikbuzz-theme');
+          if (saved === 'light' || saved === 'dark') {
+            document.documentElement.setAttribute('data-theme', saved);
+          }
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body>
+    <a href="#main-content" class="skip-link">Skip to live match</a>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
