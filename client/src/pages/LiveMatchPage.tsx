@@ -45,13 +45,6 @@ export function LiveMatchPage({
   const isMobileGlove = useMediaQuery('(max-width: 767px)');
   const isDesktop = useMediaQuery('(min-width: 1024px)');
 
-  // Close any open mobile drawer when crossing back above 767px
-  useEffect(() => {
-    if (!isMobileGlove && openDrawer !== null) {
-      setOpenDrawer(null);
-    }
-  }, [isMobileGlove, openDrawer]);
-
   // Reset pick indicator whenever the open prediction window changes
   const predictionWindowKey = state.nextPredictableOver
     ? `${state.nextPredictableOver.cycleId}:${state.nextPredictableOver.innings}:${state.nextPredictableOver.over}`
@@ -60,10 +53,13 @@ export function LiveMatchPage({
     setHasPickedCurrentOver(false);
   }, [predictionWindowKey]);
 
-  // Track unread chat messages arriving while the Talk drawer is closed (never double-count on reconnect)
+  // Track unread chat messages arriving while Chat is not actively in view (never double-count on reconnect)
   useEffect(() => {
     const msgs = state.chatMessages;
-    const isViewingChat = isMobileGlove && openDrawer === 'right' && drawerTalkTab === 'chat';
+    const isViewingChat =
+      (openDrawer === 'right' && drawerTalkTab === 'chat') ||
+      (isDesktop && openDrawer !== 'right' && railTab === 'chat') ||
+      (!isDesktop && !isMobileGlove && openDrawer !== 'right' && mobileTab === 'chat');
 
     if (!chatSeededRef.current) {
       if (msgs.length > 0) {
@@ -87,18 +83,22 @@ export function LiveMatchPage({
         added += 1;
       }
     }
-    if (added > 0 && isMobileGlove) {
+    if (added > 0) {
       setUnreadChatCount((c) => c + added);
     }
-  }, [state.chatMessages, isMobileGlove, openDrawer, drawerTalkTab]);
+  }, [state.chatMessages, isMobileGlove, isDesktop, openDrawer, drawerTalkTab, railTab, mobileTab]);
 
-  // Clear unread badge when switching into mobile view fresh or opening Chat inside Talk drawer
+  // Clear unread badge when opening Chat in either the Talk drawer or active view
   useEffect(() => {
-    if (isMobileGlove && openDrawer === 'right' && drawerTalkTab === 'chat') {
+    const isViewingChat =
+      (openDrawer === 'right' && drawerTalkTab === 'chat') ||
+      (isDesktop && openDrawer !== 'right' && railTab === 'chat') ||
+      (!isDesktop && !isMobileGlove && openDrawer !== 'right' && mobileTab === 'chat');
+    if (isViewingChat) {
       for (const m of state.chatMessages) seenChatIdsRef.current.add(m.id);
       setUnreadChatCount(0);
     }
-  }, [isMobileGlove, openDrawer, drawerTalkTab, state.chatMessages]);
+  }, [isMobileGlove, isDesktop, openDrawer, drawerTalkTab, railTab, mobileTab, state.chatMessages]);
 
   useEffect(() => {
     onConnectionChange?.(<ConnectionPill state={state.connectionState} />);
@@ -266,13 +266,16 @@ export function LiveMatchPage({
               <div className="space-y-4">
                 {mobileTab === 'live' && (
                   <>
-                    <PredictionCard
-                      matchId={snap.id}
-                      nextPredictableOver={state.nextPredictableOver}
-                      lastSettledBanner={state.lastSettledBanner}
-                      isOffline={isOffline}
-                      onPointsUpdated={() => void refreshSnapshot()}
-                    />
+                    {openDrawer !== 'left' && (
+                      <PredictionCard
+                        matchId={snap.id}
+                        nextPredictableOver={state.nextPredictableOver}
+                        lastSettledBanner={state.lastSettledBanner}
+                        isOffline={isOffline}
+                        onPointsUpdated={() => void refreshSnapshot()}
+                        onPickStatusChange={setHasPickedCurrentOver}
+                      />
+                    )}
                     <CommentaryFeed balls={state.balls} onLoadOlder={loadOlderBalls} />
                   </>
                 )}
@@ -292,45 +295,70 @@ export function LiveMatchPage({
                     </Suspense>
                   </>
                 )}
-                {mobileTab === 'predict' && (
-                  <>
-                    <PredictionCard
+                {mobileTab === 'predict' &&
+                  (openDrawer === 'left' ? (
+                    <div className="panel-surface p-4 text-center text-xs text-[var(--muted)]">
+                      Predict &amp; Rankings open in Play drawer.
+                    </div>
+                  ) : (
+                    <>
+                      <PredictionCard
+                        matchId={snap.id}
+                        nextPredictableOver={state.nextPredictableOver}
+                        lastSettledBanner={state.lastSettledBanner}
+                        isOffline={isOffline}
+                        onPointsUpdated={() => void refreshSnapshot()}
+                        onPickStatusChange={setHasPickedCurrentOver}
+                      />
+                      <RankingsTable leaderboard={state.leaderboard} cycleId={snap.cycleId} />
+                    </>
+                  ))}
+                {mobileTab === 'chat' &&
+                  (openDrawer === 'right' ? (
+                    <div className="panel-surface p-4 text-center text-xs text-[var(--muted)]">
+                      Fan Chat open in Talk drawer.
+                    </div>
+                  ) : (
+                    <ChatPanel
                       matchId={snap.id}
-                      nextPredictableOver={state.nextPredictableOver}
-                      lastSettledBanner={state.lastSettledBanner}
+                      messages={state.chatMessages}
                       isOffline={isOffline}
-                      onPointsUpdated={() => void refreshSnapshot()}
+                      onApprovedMessage={addOptimisticApprovedChat}
                     />
-                    <RankingsTable leaderboard={state.leaderboard} cycleId={snap.cycleId} />
-                  </>
-                )}
-                {mobileTab === 'chat' && (
-                  <ChatPanel
-                    matchId={snap.id}
-                    messages={state.chatMessages}
-                    isOffline={isOffline}
-                    onApprovedMessage={addOptimisticApprovedChat}
-                  />
-                )}
-                {mobileTab === 'ask' && (
-                  <AskPanel matchId={snap.id} onJumpTab={handleJumpTab} />
-                )}
+                  ))}
+                {mobileTab === 'ask' &&
+                  (openDrawer === 'right' ? (
+                    <div className="panel-surface p-4 text-center text-xs text-[var(--muted)]">
+                      Ask Match open in Talk drawer.
+                    </div>
+                  ) : (
+                    <AskPanel matchId={snap.id} onJumpTab={handleJumpTab} />
+                  ))}
               </div>
             )}
           </div>
 
-          {/* Desktop Action Rail — mounted once at >= 1024px */}
+          {/* Desktop Action Rail — stays unchanged at rest; yields cleanly while a Glove Drawer is open so nothing duplicates */}
           {isDesktop && (
             <aside className="flex flex-col gap-4" aria-label="Predict, rankings, chat and ask">
-              <PredictionCard
-                matchId={snap.id}
-                nextPredictableOver={state.nextPredictableOver}
-                lastSettledBanner={state.lastSettledBanner}
-                isOffline={isOffline}
-                onPointsUpdated={() => void refreshSnapshot()}
-              />
+              {openDrawer === 'left' ? (
+                <div className="panel-surface p-5 text-center text-xs text-[var(--muted)]">
+                  Predict &amp; Rankings are open in the Play drawer — close to dock back here.
+                </div>
+              ) : (
+                <>
+                  <PredictionCard
+                    matchId={snap.id}
+                    nextPredictableOver={state.nextPredictableOver}
+                    lastSettledBanner={state.lastSettledBanner}
+                    isOffline={isOffline}
+                    onPointsUpdated={() => void refreshSnapshot()}
+                    onPickStatusChange={setHasPickedCurrentOver}
+                  />
 
-              <RankingsTable leaderboard={state.leaderboard} cycleId={snap.cycleId} />
+                  <RankingsTable leaderboard={state.leaderboard} cycleId={snap.cycleId} />
+                </>
+              )}
 
               {/* Compact Chat / Ask switcher in desktop rail */}
               <div className="space-y-2.5">
@@ -368,7 +396,11 @@ export function LiveMatchPage({
                     Ask Match
                   </button>
                 </div>
-                {railTab === 'chat' ? (
+                {openDrawer === 'right' ? (
+                  <div className="panel-surface p-5 text-center text-xs text-[var(--muted)]">
+                    Chat &amp; Ask Match are open in the Talk drawer — close to dock back here.
+                  </div>
+                ) : railTab === 'chat' ? (
                   <ChatPanel
                     matchId={snap.id}
                     messages={state.chatMessages}
@@ -384,15 +416,15 @@ export function LiveMatchPage({
         </div>
       </main>
 
-      {/* Mobile-only (<= 767px) Glove Drawers — single mount for Prediction, Rankings, Chat, Ask */}
-      {isMobileGlove && (
-        <GloveDrawers
-          openDrawer={openDrawer}
-          onOpenDrawerChange={setOpenDrawer}
-          predictionOpenUnpicked={Boolean(state.nextPredictableOver && !hasPickedCurrentOver)}
-          unreadChatCount={unreadChatCount}
-          wicketFlashKey={state.lastEventFlash?.kind === 'wicket' ? state.lastEventFlash.key : null}
-          playContent={
+      {/* 3D Wicketkeeping Glove Drawers — shown on BOTH mobile and desktop, zero duplicate mounts */}
+      <GloveDrawers
+        openDrawer={openDrawer}
+        onOpenDrawerChange={setOpenDrawer}
+        predictionOpenUnpicked={Boolean(state.nextPredictableOver && !hasPickedCurrentOver)}
+        unreadChatCount={unreadChatCount}
+        wicketFlashKey={state.lastEventFlash?.kind === 'wicket' ? state.lastEventFlash.key : null}
+        playContent={
+          isMobileGlove || openDrawer === 'left' ? (
             <>
               <PredictionCard
                 matchId={snap.id}
@@ -404,8 +436,10 @@ export function LiveMatchPage({
               />
               <RankingsTable leaderboard={state.leaderboard} cycleId={snap.cycleId} />
             </>
-          }
-          talkContent={
+          ) : null
+        }
+        talkContent={
+          isMobileGlove || openDrawer === 'right' ? (
             <div className="space-y-3">
               <div
                 className="grid grid-cols-2 gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--panel-elevated)] p-1"
@@ -458,9 +492,9 @@ export function LiveMatchPage({
                 <AskPanel matchId={snap.id} onJumpTab={handleJumpTab} />
               </div>
             </div>
-          }
-        />
-      )}
+          ) : null
+        }
+      />
 
       {/* Safe-area-aware Bottom Tab Bar (3 tabs on mobile <=767px; 5 tabs on tablet 768..1023px) */}
       {!isDesktop && (

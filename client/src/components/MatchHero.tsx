@@ -143,15 +143,18 @@ export function MatchHero({
 
       {/* Crease batters & current bowler */}
       {(snapshot.striker || snapshot.currentBowler) && (
-        <div className="relative z-10 mt-3 grid gap-2 rounded-2xl border border-white/12 bg-[#060E24]/45 p-3 sm:grid-cols-2 sm:gap-4">
-          <div className="space-y-1.5">
+        <div className="relative z-10 mt-3 grid min-w-0 max-w-full gap-2 overflow-hidden rounded-2xl border border-white/12 bg-[#060E24]/45 p-3 sm:grid-cols-2 sm:gap-4">
+          <div className="min-w-0 space-y-1.5">
             {snapshot.striker && <BatterRow batter={snapshot.striker} onStrike />}
             {snapshot.nonStriker && <BatterRow batter={snapshot.nonStriker} onStrike={false} />}
           </div>
-          <div className="flex flex-col justify-center border-t border-white/10 pt-2 sm:border-t-0 sm:border-l sm:pt-0 sm:pl-4">
+          <div className="min-w-0 flex flex-col justify-center border-t border-white/10 pt-2 sm:border-t-0 sm:border-l sm:pt-0 sm:pl-4">
             {snapshot.currentBowler && <BowlerMiniRow bowler={snapshot.currentBowler} />}
             {snapshot.lastBall && (
-              <p className="mt-1.5 truncate text-xs text-[#C9D6ED]" title={snapshot.lastBall.commentary}>
+              <p
+                className="mt-1.5 min-w-0 truncate text-xs text-[#C9D6ED]"
+                title={snapshot.lastBall.commentary}
+              >
                 Last: {snapshot.lastBall.commentary}
               </p>
             )}

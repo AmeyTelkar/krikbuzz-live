@@ -25,15 +25,16 @@ function rectsOverlap(
   );
 }
 
-test('desktop 1440x900 renders zero glove handles and preserves existing layout', async ({ browser }) => {
+test('desktop 1440x900 shows both glove drawers and preserves existing layout', async ({ browser }) => {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   const page = await ctx.newPage();
   await waitForLiveHero(page);
 
-  await expect(page.locator('.glove-handle')).toHaveCount(0);
+  await expect(page.locator('.glove-handle')).toHaveCount(2);
+  await expect(page.locator('.glove-handle-left')).toBeVisible();
+  await expect(page.locator('.glove-handle-right')).toBeVisible();
   await expect(page.locator('aside[aria-label="Predict, rankings, chat and ask"]')).toBeVisible();
-  const chatInputCount = await page.locator('#chat-input-demo').count();
-  expect(chatInputCount).toBe(1);
+  expect(await page.locator('#chat-input-demo').count()).toBe(1);
 
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth > window.innerWidth + 1,
@@ -41,6 +42,25 @@ test('desktop 1440x900 renders zero glove handles and preserves existing layout'
   expect(overflow).toBe(false);
 
   await page.screenshot({ path: 'docs/screenshots/desktop-1440-unchanged.png', fullPage: false });
+
+  // Verify Play drawer works cleanly on desktop with zero duplicate IDs
+  await page.locator('.glove-handle-left').click();
+  await page.waitForTimeout(360);
+  await expect(page.locator('#glove-drawer-play')).toHaveAttribute('role', 'dialog');
+  await expect(page.locator('#glove-drawer-play').getByText('Over Prediction')).toBeVisible();
+  await page.screenshot({ path: 'docs/screenshots/desktop-1440-play-open.png', fullPage: false });
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(260);
+
+  // Verify Talk drawer works cleanly on desktop with exactly one #chat-input-demo
+  await page.locator('.glove-handle-right').click();
+  await page.waitForTimeout(360);
+  await expect(page.locator('#glove-drawer-talk').getByRole('heading', { name: 'Fan Chat' })).toBeVisible();
+  expect(await page.locator('#chat-input-demo').count()).toBe(1);
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(260);
+  expect(await page.locator('#chat-input-demo').count()).toBe(1);
+
   await ctx.close();
 });
 
@@ -84,11 +104,23 @@ for (const vp of MOBILE_VIEWPORTS) {
     expect(await page.locator('[id="chat-input-demo"]').count()).toBe(1);
     expect(await page.locator('[id="ask-input-demo"]').count()).toBe(1);
 
-    // 4. Handles NEVER cover the main score digits
+    // 4. Handles NEVER cover the main score digits, AND crease batters/bowler overs stay inside hero card
+    const heroBox = await page.locator('.hero-surface').boundingBox();
     const scoreBox = await page.locator('.hero-surface .font-display').first().boundingBox();
+    expect(heroBox).not.toBeNull();
     expect(scoreBox).not.toBeNull();
     expect(rectsOverlap(leftBox!, scoreBox!)).toBe(false);
     expect(rectsOverlap(rightBox!, scoreBox!)).toBe(false);
+
+    // Every crease stat span (runs(balls) / wkts/runs (overs)) must fit cleanly inside heroBox
+    const creaseStats = page.locator('.hero-surface [class*="bg-[#060E24]"] .tabular-nums');
+    const statCount = await creaseStats.count();
+    expect(statCount).toBeGreaterThanOrEqual(2);
+    for (let i = 0; i < statCount; i++) {
+      const box = await creaseStats.nth(i).boundingBox();
+      expect(box).not.toBeNull();
+      expect(box!.x + box!.width).toBeLessThanOrEqual(heroBox!.x + heroBox!.width - 10);
+    }
 
     await page.screenshot({ path: `docs/screenshots/mobile-${vp.name}-closed-light.png` });
 

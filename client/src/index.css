@@ -705,17 +705,13 @@ html[data-theme='dark'] {
 }
 
 /* =========================================================
-   Mobile-Only Glove Drawers (<= 767px)
-   Desktop (>= 1024px) and tablet (768..1023px) stay untouched.
+   3D Wicketkeeping Glove Drawers (Mobile & Desktop)
+   Always visible on left/right edges at vertical centre.
+   Existing desktop hero, feed, scoreboard & right rail stay
+   unchanged at rest.
    ========================================================= */
 .glove-layer {
-  display: none;
-}
-
-@media (max-width: 767px) {
-  .glove-layer {
-    display: block;
-  }
+  display: block;
 }
 
 .glove-backdrop {
@@ -769,6 +765,15 @@ html[data-theme='dark'] {
 .glove-handle-right {
   right: env(safe-area-inset-right, 0px);
   transform: translate3d(20px, -50%, 0);
+}
+
+@media (min-width: 1024px) {
+  .glove-handle-left {
+    transform: translate3d(-10px, -50%, 0);
+  }
+  .glove-handle-right {
+    transform: translate3d(10px, -50%, 0);
+  }
 }
 
 /* Fade to ~60% and tuck further off-screen while scrolling */
