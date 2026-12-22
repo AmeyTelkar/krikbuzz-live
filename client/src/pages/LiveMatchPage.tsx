@@ -10,6 +10,8 @@ import { RankingsTable } from '../components/RankingsTable';
 import { ChatPanel } from '../components/ChatPanel';
 import { AskPanel } from '../components/AskPanel';
 import { InningsSummaryBanner } from '../components/InningsSummaryBanner';
+import { GloveDrawers, type OpenGloveDrawer } from '../components/GloveDrawers';
+import { useMediaQuery } from '../lib/useMediaQuery';
 
 const InsightsPanel = lazy(() =>
   import('../components/InsightsPanel').then((m) => ({ default: m.InsightsPanel })),
@@ -31,8 +33,72 @@ export function LiveMatchPage({
   const [mainTab, setMainTab] = useState<MainTab>('live');
   const [mobileTab, setMobileTab] = useState<MobileTab>('live');
   const [railTab, setRailTab] = useState<RailTab>('chat');
+  const [drawerTalkTab, setDrawerTalkTab] = useState<RailTab>('chat');
+  const [openDrawer, setOpenDrawer] = useState<OpenGloveDrawer>(null);
+  const [hasPickedCurrentOver, setHasPickedCurrentOver] = useState(false);
+  const [unreadChatCount, setUnreadChatCount] = useState(0);
   const [showStickyScore, setShowStickyScore] = useState(false);
   const heroSentinelRef = useRef<HTMLDivElement | null>(null);
+  const seenChatIdsRef = useRef<Set<string>>(new Set());
+  const chatSeededRef = useRef(false);
+
+  const isMobileGlove = useMediaQuery('(max-width: 767px)');
+  const isDesktop = useMediaQuery('(min-width: 1024px)');
+
+  // Close any open mobile drawer when crossing back above 767px
+  useEffect(() => {
+    if (!isMobileGlove && openDrawer !== null) {
+      setOpenDrawer(null);
+    }
+  }, [isMobileGlove, openDrawer]);
+
+  // Reset pick indicator whenever the open prediction window changes
+  const predictionWindowKey = state.nextPredictableOver
+    ? `${state.nextPredictableOver.cycleId}:${state.nextPredictableOver.innings}:${state.nextPredictableOver.over}`
+    : 'none';
+  useEffect(() => {
+    setHasPickedCurrentOver(false);
+  }, [predictionWindowKey]);
+
+  // Track unread chat messages arriving while the Talk drawer is closed (never double-count on reconnect)
+  useEffect(() => {
+    const msgs = state.chatMessages;
+    const isViewingChat = isMobileGlove && openDrawer === 'right' && drawerTalkTab === 'chat';
+
+    if (!chatSeededRef.current) {
+      if (msgs.length > 0) {
+        for (const m of msgs) seenChatIdsRef.current.add(m.id);
+        chatSeededRef.current = true;
+        setUnreadChatCount(0);
+      }
+      return;
+    }
+
+    if (isViewingChat) {
+      for (const m of msgs) seenChatIdsRef.current.add(m.id);
+      setUnreadChatCount(0);
+      return;
+    }
+
+    let added = 0;
+    for (const m of msgs) {
+      if (!seenChatIdsRef.current.has(m.id)) {
+        seenChatIdsRef.current.add(m.id);
+        added += 1;
+      }
+    }
+    if (added > 0 && isMobileGlove) {
+      setUnreadChatCount((c) => c + added);
+    }
+  }, [state.chatMessages, isMobileGlove, openDrawer, drawerTalkTab]);
+
+  // Clear unread badge when switching into mobile view fresh or opening Chat inside Talk drawer
+  useEffect(() => {
+    if (isMobileGlove && openDrawer === 'right' && drawerTalkTab === 'chat') {
+      for (const m of state.chatMessages) seenChatIdsRef.current.add(m.id);
+      setUnreadChatCount(0);
+    }
+  }, [isMobileGlove, openDrawer, drawerTalkTab, state.chatMessages]);
 
   useEffect(() => {
     onConnectionChange?.(<ConnectionPill state={state.connectionState} />);
@@ -59,6 +125,7 @@ export function LiveMatchPage({
     setMainTab(tab);
     if (tab === 'live') setMobileTab('live');
     else setMobileTab('scorecard');
+    if (openDrawer !== null) setOpenDrawer(null);
   };
 
   if (!snap) {
@@ -113,80 +180,75 @@ export function LiveMatchPage({
             )}
 
             {/* Desktop tabs: Live feed / Scorecard / Insights */}
-            <div className="hidden lg:block space-y-4">
-              <div
-                className="flex items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--panel)] p-1 w-fit"
-                role="tablist"
-                aria-label="Match view"
-              >
-                {[
-                  { id: 'live' as const, label: 'Live feed', icon: Radio },
-                  { id: 'scorecard' as const, label: 'Scorecard', icon: ClipboardList },
-                  { id: 'insights' as const, label: 'Insights', icon: BarChart3 },
-                ].map((tab) => {
-                  const Icon = tab.icon;
-                  const active = mainTab === tab.id;
-                  return (
-                    <button
-                      key={tab.id}
-                      role="tab"
-                      type="button"
-                      aria-selected={active}
-                      onClick={() => setMainTab(tab.id)}
-                      className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-lg px-4 text-sm font-semibold transition ${
-                        active
-                          ? 'bg-[var(--accent)] text-[var(--accent-ink)]'
-                          : 'text-[var(--muted)] hover:text-[var(--text)]'
-                      }`}
-                    >
-                      <Icon className="h-4 w-4" aria-hidden="true" />
-                      {tab.label}
-                    </button>
-                  );
-                })}
-              </div>
-
-              {mainTab === 'live' && (
-                <CommentaryFeed balls={state.balls} onLoadOlder={loadOlderBalls} />
-              )}
-              {mainTab === 'scorecard' && (
-                <ScorecardPanel
-                  innings1={snap.scorecard.innings1}
-                  innings2={snap.scorecard.innings2}
-                />
-              )}
-              {mainTab === 'insights' && (
-                <Suspense
-                  fallback={<div className="panel-surface h-[320px] animate-pulse" />}
+            {isDesktop && (
+              <div className="space-y-4">
+                <div
+                  className="flex items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--panel)] p-1 w-fit"
+                  role="tablist"
+                  aria-label="Match view"
                 >
-                  <InsightsPanel
-                    innings1={snap.scorecard.innings1}
-                    innings2={snap.scorecard.innings2}
-                  />
-                </Suspense>
-              )}
-            </div>
+                  {[
+                    { id: 'live' as const, label: 'Live feed', icon: Radio },
+                    { id: 'scorecard' as const, label: 'Scorecard', icon: ClipboardList },
+                    { id: 'insights' as const, label: 'Insights', icon: BarChart3 },
+                  ].map((tab) => {
+                    const Icon = tab.icon;
+                    const active = mainTab === tab.id;
+                    return (
+                      <button
+                        key={tab.id}
+                        role="tab"
+                        type="button"
+                        aria-selected={active}
+                        onClick={() => setMainTab(tab.id)}
+                        className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-lg px-4 text-sm font-semibold transition ${
+                          active
+                            ? 'bg-[var(--accent)] text-[var(--accent-ink)]'
+                            : 'text-[var(--muted)] hover:text-[var(--text)]'
+                        }`}
+                      >
+                        <Icon className="h-4 w-4" aria-hidden="true" />
+                        {tab.label}
+                      </button>
+                    );
+                  })}
+                </div>
 
-            {/* Mobile/Tablet view driven by bottom tab bar */}
-            <div className="space-y-4 lg:hidden">
-              {mobileTab === 'live' && (
-                <>
-                  <PredictionCard
-                    matchId={snap.id}
-                    nextPredictableOver={state.nextPredictableOver}
-                    lastSettledBanner={state.lastSettledBanner}
-                    isOffline={isOffline}
-                    onPointsUpdated={() => void refreshSnapshot()}
-                  />
+                {mainTab === 'live' && (
                   <CommentaryFeed balls={state.balls} onLoadOlder={loadOlderBalls} />
-                </>
-              )}
-              {mobileTab === 'scorecard' && (
-                <>
+                )}
+                {mainTab === 'scorecard' && (
                   <ScorecardPanel
                     innings1={snap.scorecard.innings1}
                     innings2={snap.scorecard.innings2}
                   />
+                )}
+                {mainTab === 'insights' && (
+                  <Suspense
+                    fallback={<div className="panel-surface h-[320px] animate-pulse" />}
+                  >
+                    <InsightsPanel
+                      innings1={snap.scorecard.innings1}
+                      innings2={snap.scorecard.innings2}
+                    />
+                  </Suspense>
+                )}
+              </div>
+            )}
+
+            {/* Mobile (<=767px): clean feed/scorecard/insights; Predict/Rankings/Chat/Ask live in Glove Drawers */}
+            {isMobileGlove && (
+              <div className="space-y-4">
+                {mainTab === 'live' && (
+                  <CommentaryFeed balls={state.balls} onLoadOlder={loadOlderBalls} />
+                )}
+                {mainTab === 'scorecard' && (
+                  <ScorecardPanel
+                    innings1={snap.scorecard.innings1}
+                    innings2={snap.scorecard.innings2}
+                  />
+                )}
+                {mainTab === 'insights' && (
                   <Suspense
                     fallback={<div className="panel-surface h-[260px] animate-pulse" />}
                   >
@@ -195,74 +257,187 @@ export function LiveMatchPage({
                       innings2={snap.scorecard.innings2}
                     />
                   </Suspense>
-                </>
-              )}
-              {mobileTab === 'predict' && (
-                <>
-                  <PredictionCard
+                )}
+              </div>
+            )}
+
+            {/* Tablet (768px..1023px): existing bottom-tab view untouched */}
+            {!isDesktop && !isMobileGlove && (
+              <div className="space-y-4">
+                {mobileTab === 'live' && (
+                  <>
+                    <PredictionCard
+                      matchId={snap.id}
+                      nextPredictableOver={state.nextPredictableOver}
+                      lastSettledBanner={state.lastSettledBanner}
+                      isOffline={isOffline}
+                      onPointsUpdated={() => void refreshSnapshot()}
+                    />
+                    <CommentaryFeed balls={state.balls} onLoadOlder={loadOlderBalls} />
+                  </>
+                )}
+                {mobileTab === 'scorecard' && (
+                  <>
+                    <ScorecardPanel
+                      innings1={snap.scorecard.innings1}
+                      innings2={snap.scorecard.innings2}
+                    />
+                    <Suspense
+                      fallback={<div className="panel-surface h-[260px] animate-pulse" />}
+                    >
+                      <InsightsPanel
+                        innings1={snap.scorecard.innings1}
+                        innings2={snap.scorecard.innings2}
+                      />
+                    </Suspense>
+                  </>
+                )}
+                {mobileTab === 'predict' && (
+                  <>
+                    <PredictionCard
+                      matchId={snap.id}
+                      nextPredictableOver={state.nextPredictableOver}
+                      lastSettledBanner={state.lastSettledBanner}
+                      isOffline={isOffline}
+                      onPointsUpdated={() => void refreshSnapshot()}
+                    />
+                    <RankingsTable leaderboard={state.leaderboard} cycleId={snap.cycleId} />
+                  </>
+                )}
+                {mobileTab === 'chat' && (
+                  <ChatPanel
                     matchId={snap.id}
-                    nextPredictableOver={state.nextPredictableOver}
-                    lastSettledBanner={state.lastSettledBanner}
+                    messages={state.chatMessages}
                     isOffline={isOffline}
-                    onPointsUpdated={() => void refreshSnapshot()}
+                    onApprovedMessage={addOptimisticApprovedChat}
                   />
-                  <RankingsTable leaderboard={state.leaderboard} cycleId={snap.cycleId} />
-                </>
-              )}
-              {mobileTab === 'chat' && (
-                <ChatPanel
-                  matchId={snap.id}
-                  messages={state.chatMessages}
-                  isOffline={isOffline}
-                  onApprovedMessage={addOptimisticApprovedChat}
-                />
-              )}
-              {mobileTab === 'ask' && (
-                <AskPanel matchId={snap.id} onJumpTab={handleJumpTab} />
-              )}
-            </div>
+                )}
+                {mobileTab === 'ask' && (
+                  <AskPanel matchId={snap.id} onJumpTab={handleJumpTab} />
+                )}
+              </div>
+            )}
           </div>
 
-          {/* Desktop Action Rail */}
-          <aside className="hidden lg:flex lg:flex-col lg:gap-4" aria-label="Predict, rankings, chat and ask">
-            <PredictionCard
-              matchId={snap.id}
-              nextPredictableOver={state.nextPredictableOver}
-              lastSettledBanner={state.lastSettledBanner}
-              isOffline={isOffline}
-              onPointsUpdated={() => void refreshSnapshot()}
-            />
+          {/* Desktop Action Rail — mounted once at >= 1024px */}
+          {isDesktop && (
+            <aside className="flex flex-col gap-4" aria-label="Predict, rankings, chat and ask">
+              <PredictionCard
+                matchId={snap.id}
+                nextPredictableOver={state.nextPredictableOver}
+                lastSettledBanner={state.lastSettledBanner}
+                isOffline={isOffline}
+                onPointsUpdated={() => void refreshSnapshot()}
+              />
 
-            <RankingsTable leaderboard={state.leaderboard} cycleId={snap.cycleId} />
+              <RankingsTable leaderboard={state.leaderboard} cycleId={snap.cycleId} />
 
-            {/* Compact Chat / Ask switcher in desktop rail */}
-            <div className="space-y-2.5">
+              {/* Compact Chat / Ask switcher in desktop rail */}
+              <div className="space-y-2.5">
+                <div
+                  className="grid grid-cols-2 gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--panel)] p-1"
+                  role="tablist"
+                  aria-label="Fan chat and Ask the match"
+                >
+                  <button
+                    role="tab"
+                    type="button"
+                    aria-selected={railTab === 'chat'}
+                    onClick={() => setRailTab('chat')}
+                    className={`inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-lg text-xs font-semibold ${
+                      railTab === 'chat'
+                        ? 'bg-[var(--control-hover)] text-[var(--text)]'
+                        : 'text-[var(--muted)] hover:text-[var(--text)]'
+                    }`}
+                  >
+                    <MessageSquare className="h-3.5 w-3.5" aria-hidden="true" />
+                    Fan Chat
+                  </button>
+                  <button
+                    role="tab"
+                    type="button"
+                    aria-selected={railTab === 'ask'}
+                    onClick={() => setRailTab('ask')}
+                    className={`inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-lg text-xs font-semibold ${
+                      railTab === 'ask'
+                        ? 'bg-[var(--control-hover)] text-[var(--text)]'
+                        : 'text-[var(--muted)] hover:text-[var(--text)]'
+                    }`}
+                  >
+                    <HelpCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                    Ask Match
+                  </button>
+                </div>
+                {railTab === 'chat' ? (
+                  <ChatPanel
+                    matchId={snap.id}
+                    messages={state.chatMessages}
+                    isOffline={isOffline}
+                    onApprovedMessage={addOptimisticApprovedChat}
+                  />
+                ) : (
+                  <AskPanel matchId={snap.id} onJumpTab={handleJumpTab} />
+                )}
+              </div>
+            </aside>
+          )}
+        </div>
+      </main>
+
+      {/* Mobile-only (<= 767px) Glove Drawers — single mount for Prediction, Rankings, Chat, Ask */}
+      {isMobileGlove && (
+        <GloveDrawers
+          openDrawer={openDrawer}
+          onOpenDrawerChange={setOpenDrawer}
+          predictionOpenUnpicked={Boolean(state.nextPredictableOver && !hasPickedCurrentOver)}
+          unreadChatCount={unreadChatCount}
+          wicketFlashKey={state.lastEventFlash?.kind === 'wicket' ? state.lastEventFlash.key : null}
+          playContent={
+            <>
+              <PredictionCard
+                matchId={snap.id}
+                nextPredictableOver={state.nextPredictableOver}
+                lastSettledBanner={state.lastSettledBanner}
+                isOffline={isOffline}
+                onPointsUpdated={() => void refreshSnapshot()}
+                onPickStatusChange={setHasPickedCurrentOver}
+              />
+              <RankingsTable leaderboard={state.leaderboard} cycleId={snap.cycleId} />
+            </>
+          }
+          talkContent={
+            <div className="space-y-3">
               <div
-                className="grid grid-cols-2 gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--panel)] p-1"
+                className="grid grid-cols-2 gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--panel-elevated)] p-1"
                 role="tablist"
                 aria-label="Fan chat and Ask the match"
               >
                 <button
                   role="tab"
                   type="button"
-                  aria-selected={railTab === 'chat'}
-                  onClick={() => setRailTab('chat')}
-                  className={`inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-lg text-xs font-semibold ${
-                    railTab === 'chat'
+                  aria-selected={drawerTalkTab === 'chat'}
+                  onClick={() => setDrawerTalkTab('chat')}
+                  className={`inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg text-xs font-semibold ${
+                    drawerTalkTab === 'chat'
                       ? 'bg-[var(--control-hover)] text-[var(--text)]'
                       : 'text-[var(--muted)] hover:text-[var(--text)]'
                   }`}
                 >
                   <MessageSquare className="h-3.5 w-3.5" aria-hidden="true" />
                   Fan Chat
+                  {unreadChatCount > 0 && drawerTalkTab !== 'chat' && (
+                    <span className="rounded-full bg-[var(--accent)] px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-[var(--accent-ink)]">
+                      {unreadChatCount > 99 ? '99+' : unreadChatCount}
+                    </span>
+                  )}
                 </button>
                 <button
                   role="tab"
                   type="button"
-                  aria-selected={railTab === 'ask'}
-                  onClick={() => setRailTab('ask')}
-                  className={`inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-lg text-xs font-semibold ${
-                    railTab === 'ask'
+                  aria-selected={drawerTalkTab === 'ask'}
+                  onClick={() => setDrawerTalkTab('ask')}
+                  className={`inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg text-xs font-semibold ${
+                    drawerTalkTab === 'ask'
                       ? 'bg-[var(--control-hover)] text-[var(--text)]'
                       : 'text-[var(--muted)] hover:text-[var(--text)]'
                   }`}
@@ -271,53 +446,83 @@ export function LiveMatchPage({
                   Ask Match
                 </button>
               </div>
-              {railTab === 'chat' ? (
+              <div hidden={drawerTalkTab !== 'chat'}>
                 <ChatPanel
                   matchId={snap.id}
                   messages={state.chatMessages}
                   isOffline={isOffline}
                   onApprovedMessage={addOptimisticApprovedChat}
                 />
-              ) : (
+              </div>
+              <div hidden={drawerTalkTab !== 'ask'}>
                 <AskPanel matchId={snap.id} onJumpTab={handleJumpTab} />
-              )}
+              </div>
             </div>
-          </aside>
-        </div>
-      </main>
+          }
+        />
+      )}
 
-      {/* Safe-area-aware Mobile Bottom Tab Bar */}
-      <nav
-        aria-label="Primary sections"
-        className="safe-pb fixed inset-x-0 bottom-0 z-40 border-t border-[var(--border)] bg-[var(--header-bg)] backdrop-blur-md lg:hidden"
-      >
-        <div className="mx-auto grid max-w-lg grid-cols-5 px-1 pt-1.5">
-          {[
-            { id: 'live' as const, label: 'Live', icon: Radio },
-            { id: 'scorecard' as const, label: 'Card', icon: ClipboardList },
-            { id: 'predict' as const, label: 'Predict', icon: Target },
-            { id: 'chat' as const, label: 'Chat', icon: MessageSquare },
-            { id: 'ask' as const, label: 'Ask', icon: HelpCircle },
-          ].map((item) => {
-            const Icon = item.icon;
-            const active = mobileTab === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => setMobileTab(item.id)}
-                aria-current={active ? 'page' : undefined}
-                className={`flex min-h-[48px] flex-col items-center justify-center gap-0.5 rounded-xl text-[11px] font-semibold transition ${
-                  active ? 'text-[var(--accent)]' : 'text-[var(--muted)]'
-                }`}
-              >
-                <Icon className="h-5 w-5" aria-hidden="true" />
-                <span>{item.label}</span>
-              </button>
-            );
-          })}
-        </div>
-      </nav>
+      {/* Safe-area-aware Bottom Tab Bar (3 tabs on mobile <=767px; 5 tabs on tablet 768..1023px) */}
+      {!isDesktop && (
+        <nav
+          aria-label="Primary sections"
+          className="safe-pb fixed inset-x-0 bottom-0 z-40 border-t border-[var(--border)] bg-[var(--header-bg)] backdrop-blur-md"
+        >
+          {isMobileGlove ? (
+            <div className="mx-auto grid max-w-md grid-cols-3 px-2 pt-1.5">
+              {[
+                { id: 'live' as const, label: 'Live', icon: Radio },
+                { id: 'scorecard' as const, label: 'Card', icon: ClipboardList },
+                { id: 'insights' as const, label: 'Insights', icon: BarChart3 },
+              ].map((item) => {
+                const Icon = item.icon;
+                const active = mainTab === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => setMainTab(item.id)}
+                    aria-current={active ? 'page' : undefined}
+                    className={`flex min-h-[48px] flex-col items-center justify-center gap-0.5 rounded-xl text-[11px] font-semibold transition ${
+                      active ? 'text-[var(--accent)]' : 'text-[var(--muted)]'
+                    }`}
+                  >
+                    <Icon className="h-5 w-5" aria-hidden="true" />
+                    <span>{item.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="mx-auto grid max-w-lg grid-cols-5 px-1 pt-1.5">
+              {[
+                { id: 'live' as const, label: 'Live', icon: Radio },
+                { id: 'scorecard' as const, label: 'Card', icon: ClipboardList },
+                { id: 'predict' as const, label: 'Predict', icon: Target },
+                { id: 'chat' as const, label: 'Chat', icon: MessageSquare },
+                { id: 'ask' as const, label: 'Ask', icon: HelpCircle },
+              ].map((item) => {
+                const Icon = item.icon;
+                const active = mobileTab === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => setMobileTab(item.id)}
+                    aria-current={active ? 'page' : undefined}
+                    className={`flex min-h-[48px] flex-col items-center justify-center gap-0.5 rounded-xl text-[11px] font-semibold transition ${
+                      active ? 'text-[var(--accent)]' : 'text-[var(--muted)]'
+                    }`}
+                  >
+                    <Icon className="h-5 w-5" aria-hidden="true" />
+                    <span>{item.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </nav>
+      )}
     </>
   );
 }

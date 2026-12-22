@@ -217,13 +217,13 @@ export function ChatPanel({
           placeholder={
             isAuthenticated ? 'Say something about the game…' : 'Sign in to join fan chat…'
           }
-          className="min-h-[44px] flex-1 rounded-xl border border-[var(--border)] bg-[var(--panel-elevated)] px-3 text-sm text-[var(--text)] placeholder:text-[var(--muted)]"
+          className="min-h-[44px] min-w-0 flex-1 rounded-xl border border-[var(--border)] bg-[var(--panel-elevated)] px-3 text-sm text-[var(--text)] placeholder:text-[var(--muted)]"
         />
         <button
           type="submit"
           disabled={sending || cooldownSec > 0 || isOffline || (!isAuthenticated ? false : !draft.trim())}
           aria-label="Send message"
-          className="cta-lime min-h-[44px] min-w-[44px] px-3 flex items-center justify-center"
+          className="cta-lime min-h-[44px] min-w-[44px] shrink-0 px-3 flex items-center justify-center"
         >
           {cooldownSec > 0 ? (
             <span className="text-xs tabular-nums">{cooldownSec}s</span>

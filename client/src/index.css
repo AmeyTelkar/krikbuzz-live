@@ -41,6 +41,16 @@
   --header-bg: rgba(255, 248, 242, 0.78);
   --card-sheen: rgba(255, 255, 255, 0.8);
   --card-top-line: rgba(255, 255, 255, 0.96);
+  --glove-leather-hi: #fff8f2;
+  --glove-leather: #eddcd4;
+  --glove-leather-lo: #cfaab0;
+  --glove-pad-hi: #b52658;
+  --glove-pad-lo: #630c2e;
+  --glove-cuff-hi: #5e1131;
+  --glove-cuff-lo: #31071a;
+  --glove-accent: #ffd166;
+  --glove-stitch: #fff4df;
+  --glove-border: rgba(74, 9, 37, 0.45);
 }
 
 [data-theme='dark'] {
@@ -78,6 +88,16 @@
   --header-bg: #070f20f5;
   --card-sheen: rgba(198, 255, 87, 0.08);
   --card-top-line: #ffffff0f;
+  --glove-leather-hi: #3f6294;
+  --glove-leather: #1f3761;
+  --glove-leather-lo: #0f1d38;
+  --glove-pad-hi: #2563d8;
+  --glove-pad-lo: #102b68;
+  --glove-cuff-hi: #142646;
+  --glove-cuff-lo: #091224;
+  --glove-accent: #c6ff57;
+  --glove-stitch: #e8ffba;
+  --glove-border: rgba(84, 140, 255, 0.52);
 }
 
 * {
@@ -682,4 +702,365 @@ html[data-theme='dark'] {
 .custom-scroll::-webkit-scrollbar-thumb {
   background: var(--border-strong);
   border-radius: 999px;
+}
+
+/* =========================================================
+   Mobile-Only Glove Drawers (<= 767px)
+   Desktop (>= 1024px) and tablet (768..1023px) stay untouched.
+   ========================================================= */
+.glove-layer {
+  display: none;
+}
+
+@media (max-width: 767px) {
+  .glove-layer {
+    display: block;
+  }
+}
+
+.glove-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  background: rgba(6, 11, 22, 0.54);
+  backdrop-filter: blur(2px);
+  -webkit-backdrop-filter: blur(2px);
+  animation: gloveFadeIn 180ms ease-out;
+}
+
+@keyframes gloveFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.glove-handle {
+  position: fixed;
+  top: 50%;
+  z-index: 48;
+  width: 56px;
+  height: 84px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  perspective: 420px;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    transform 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    left 260ms cubic-bezier(0.22, 1, 0.36, 1),
+    right 260ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 220ms ease;
+}
+
+.glove-handle-left {
+  left: env(safe-area-inset-left, 0px);
+  transform: translate3d(-20px, -50%, 0);
+}
+
+.glove-handle-right {
+  right: env(safe-area-inset-right, 0px);
+  transform: translate3d(20px, -50%, 0);
+}
+
+/* Fade to ~60% and tuck further off-screen while scrolling */
+.glove-handle-left.is-scrolling {
+  opacity: 0.6;
+  transform: translate3d(-34px, -50%, 0);
+}
+
+.glove-handle-right.is-scrolling {
+  opacity: 0.6;
+  transform: translate3d(34px, -50%, 0);
+}
+
+/* Keep the open glove docked cleanly on the drawer seam so tapping it again closes */
+.glove-handle-left.is-open {
+  left: min(calc(92vw - 20px), 360px);
+  transform: translate3d(0, -50%, 0) scale(0.84);
+  opacity: 1;
+}
+
+.glove-handle-right.is-open {
+  right: min(calc(92vw - 20px), 360px);
+  transform: translate3d(0, -50%, 0) scale(0.84);
+  opacity: 1;
+}
+
+.glove-handle.is-hidden-behind {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.glove-press-wrap {
+  display: flex;
+  transform-style: preserve-3d;
+  transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1);
+  filter: drop-shadow(0 8px 14px rgba(10, 6, 18, 0.34));
+}
+
+.glove-handle-left:active .glove-press-wrap {
+  transform: rotateY(20deg) scale(0.94);
+}
+
+.glove-handle-right:active .glove-press-wrap {
+  transform: rotateY(-20deg) scale(0.94);
+}
+
+.glove-svg {
+  display: block;
+  width: 56px;
+  height: 84px;
+  transform-origin: center center;
+}
+
+.glove-svg-mirror {
+  transform: scaleX(-1);
+}
+
+/* Compact edge label centered inside the visible wrist cuff strap */
+.glove-label {
+  position: absolute;
+  bottom: 9px;
+  font-size: 8px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #fffaf5;
+  background: rgba(16, 8, 16, 0.58);
+  padding: 1px 4px;
+  border-radius: 4px;
+  line-height: 1.2;
+  pointer-events: none;
+}
+
+.glove-handle-left .glove-label {
+  right: 8px;
+}
+
+.glove-handle-right .glove-label {
+  left: 8px;
+}
+
+/* Pulse on Left ("Play") glove when prediction window is open and unpicked */
+.glove-handle-left.is-pulsing .glove-press-wrap {
+  animation: glovePulse 1.9s ease-in-out infinite;
+}
+
+.glove-pulse-dot {
+  position: absolute;
+  top: 10px;
+  right: 4px;
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  background: var(--connected);
+  border: 2px solid #ffffff;
+  box-shadow: 0 0 10px var(--connected);
+  animation: gloveDotPing 1.9s ease-in-out infinite;
+}
+
+@keyframes glovePulse {
+  0%,
+  100% {
+    transform: scale(1);
+    filter: drop-shadow(0 8px 14px rgba(10, 6, 18, 0.34));
+  }
+  50% {
+    transform: scale(1.06);
+    filter: drop-shadow(0 0 14px var(--connected)) drop-shadow(0 8px 14px rgba(10, 6, 18, 0.34));
+  }
+}
+
+@keyframes gloveDotPing {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(1.3);
+    opacity: 0.72;
+  }
+}
+
+/* Unread chat count badge on Right ("Talk") glove */
+.glove-badge {
+  position: absolute;
+  top: 6px;
+  left: 4px;
+  min-width: 19px;
+  height: 19px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--wicket);
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 19px;
+  text-align: center;
+  border: 2px solid #ffffff;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.3);
+  pointer-events: none;
+}
+
+/* Catch animation: small leather ball drops into pocket + glove squash */
+.glove-catch-ball {
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center center;
+}
+
+.glove-catch-ball.is-catching {
+  animation: gloveCatchBall 520ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.glove-svg-catch {
+  animation: gloveSquash 460ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.glove-svg-mirror.glove-svg-catch {
+  animation: gloveSquashMirror 460ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes gloveCatchBall {
+  0% {
+    opacity: 0;
+    transform: translate3d(16px, -34px, 0) scale(0.75);
+  }
+  28% {
+    opacity: 1;
+  }
+  55% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1.06, 0.9);
+  }
+  74% {
+    opacity: 1;
+    transform: translate3d(0, -2px, 0) scale(0.98, 1.02);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0) scale(0.82);
+  }
+}
+
+@keyframes gloveSquash {
+  0%,
+  36% {
+    transform: scale(1, 1);
+  }
+  52% {
+    transform: scale(0.92, 1.06) rotate(-5deg);
+  }
+  72% {
+    transform: scale(1.05, 0.95) rotate(2deg);
+  }
+  100% {
+    transform: scale(1, 1);
+  }
+}
+
+@keyframes gloveSquashMirror {
+  0%,
+  36% {
+    transform: scaleX(-1) scale(1, 1);
+  }
+  52% {
+    transform: scaleX(-1) scale(0.92, 1.06) rotate(-5deg);
+  }
+  72% {
+    transform: scaleX(-1) scale(1.05, 0.95) rotate(2deg);
+  }
+  100% {
+    transform: scaleX(-1) scale(1, 1);
+  }
+}
+
+/* Slide-in Overlay Drawers */
+.glove-drawer {
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  z-index: 47;
+  width: min(92vw, 380px);
+  height: 100dvh;
+  max-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  color: var(--text);
+  border-color: var(--border-strong);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.45);
+  visibility: hidden;
+  pointer-events: none;
+  transition:
+    transform 260ms cubic-bezier(0.22, 1, 0.36, 1),
+    visibility 0s linear 260ms;
+}
+
+.glove-drawer-left {
+  left: 0;
+  border-right: 1px solid var(--border-strong);
+  transform: translate3d(-105%, 0, 0);
+  padding-left: env(safe-area-inset-left, 0px);
+}
+
+.glove-drawer-right {
+  right: 0;
+  border-left: 1px solid var(--border-strong);
+  transform: translate3d(105%, 0, 0);
+  padding-right: env(safe-area-inset-right, 0px);
+}
+
+.glove-drawer.is-open {
+  transform: translate3d(0, 0, 0);
+  visibility: visible;
+  pointer-events: auto;
+  transition:
+    transform 260ms cubic-bezier(0.22, 1, 0.36, 1),
+    visibility 0s linear 0s;
+}
+
+.glove-drawer-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: max(12px, env(safe-area-inset-top)) 14px 12px;
+  border-bottom: 1px solid var(--border);
+  background: var(--header-bg);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+.glove-drawer-body {
+  flex: 1;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 14px 14px max(20px, env(safe-area-inset-bottom));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .glove-backdrop,
+  .glove-handle-left.is-pulsing .glove-press-wrap,
+  .glove-pulse-dot,
+  .glove-catch-ball.is-catching,
+  .glove-svg-catch,
+  .glove-svg-mirror.glove-svg-catch {
+    animation: none !important;
+  }
+  .glove-handle,
+  .glove-press-wrap,
+  .glove-drawer {
+    transition: none !important;
+  }
 }

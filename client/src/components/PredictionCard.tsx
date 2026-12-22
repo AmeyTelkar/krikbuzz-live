@@ -20,6 +20,7 @@ export function PredictionCard({
   lastSettledBanner,
   isOffline,
   onPointsUpdated,
+  onPickStatusChange,
 }: {
   matchId: string;
   nextPredictableOver: NextPredictableOver | null;
@@ -31,6 +32,7 @@ export function PredictionCard({
   } | null;
   isOffline: boolean;
   onPointsUpdated: () => void;
+  onPickStatusChange?: (hasPickedCurrentWindow: boolean) => void;
 }) {
   const { token, isAuthenticated, openAuth } = useAuth();
   const [selected, setSelected] = useState<PredictionBucket | null>(null);
@@ -107,6 +109,10 @@ export function PredictionCard({
   const lockedPick = myState?.currentPick ?? null;
   const inProgressPick = myState?.inProgressPick ?? null;
   const lastSettled = myState?.lastSettled ?? null;
+
+  useEffect(() => {
+    onPickStatusChange?.(Boolean(lockedPick));
+  }, [lockedPick, onPickStatusChange]);
 
   return (
     <section className="panel-surface p-4 space-y-3" aria-label="Next over prediction">

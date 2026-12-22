@@ -140,7 +140,7 @@ export function AskPanel({
           value={question}
           onChange={(e) => setQuestion(e.target.value)}
           placeholder="Who is the top scorer?"
-          className="min-h-[44px] flex-1 rounded-xl border border-[var(--border)] bg-[var(--panel-elevated)] px-3 text-sm text-[var(--text)] placeholder:text-[var(--muted)]"
+          className="min-h-[44px] min-w-0 flex-1 rounded-xl border border-[var(--border)] bg-[var(--panel-elevated)] px-3 text-sm text-[var(--text)] placeholder:text-[var(--muted)]"
         />
         {voiceSupported && (
           <button
@@ -148,7 +148,7 @@ export function AskPanel({
             onClick={toggleVoice}
             aria-label={listening ? 'Stop voice input' : 'Ask with voice'}
             aria-pressed={listening}
-            className={`control-btn min-h-[44px] min-w-[44px] flex items-center justify-center ${
+            className={`control-btn min-h-[44px] min-w-[44px] shrink-0 flex items-center justify-center ${
               listening ? 'border-[var(--wicket)] text-[var(--wicket)]' : ''
             }`}
           >
@@ -159,7 +159,7 @@ export function AskPanel({
           type="submit"
           disabled={loading || !question.trim()}
           aria-label="Ask question"
-          className="cta-lime min-h-[44px] min-w-[44px] flex items-center justify-center"
+          className="cta-lime min-h-[44px] min-w-[44px] shrink-0 flex items-center justify-center"
         >
           <Send className="h-4 w-4" aria-hidden="true" />
         </button>
