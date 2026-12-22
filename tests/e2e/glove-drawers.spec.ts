@@ -61,6 +61,25 @@ test('desktop 1440x900 shows both glove drawers and preserves existing layout', 
   await page.waitForTimeout(260);
   expect(await page.locator('#chat-input-demo').count()).toBe(1);
 
+  // Verify vertical drag repositions BOTH gloves in sync without opening drawer, and persists across reload
+  const leftBefore = await page.locator('.glove-handle-left').boundingBox();
+  const startX = leftBefore!.x + leftBefore!.width / 2;
+  const startY = leftBefore!.y + leftBefore!.height / 2;
+  await page.mouse.move(startX, startY);
+  await page.mouse.down();
+  await page.mouse.move(startX, startY + 140, { steps: 8 });
+  await page.mouse.up();
+  await page.waitForTimeout(160);
+  await expect(page.locator('.glove-handle-left')).toHaveAttribute('aria-expanded', 'false');
+  const leftAfter = await page.locator('.glove-handle-left').boundingBox();
+  const rightAfter = await page.locator('.glove-handle-right').boundingBox();
+  expect(leftAfter!.y - leftBefore!.y).toBeGreaterThan(100);
+  expect(Math.abs(leftAfter!.y - rightAfter!.y)).toBeLessThanOrEqual(2);
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await expect(page.locator('.glove-handle-left')).toBeVisible({ timeout: 15_000 });
+  const leftReloaded = await page.locator('.glove-handle-left').boundingBox();
+  expect(Math.abs(leftReloaded!.y - leftAfter!.y)).toBeLessThanOrEqual(3);
+
   await ctx.close();
 });
 
@@ -223,6 +242,21 @@ for (const vp of MOBILE_VIEWPORTS) {
     await page.waitForTimeout(320);
     await expect(rightHandle).toHaveAttribute('aria-expanded', 'false');
     await expect(rightHandle).toBeFocused();
+
+    // Verify vertical drag moves BOTH gloves in sync without opening drawer
+    const rBefore = await rightHandle.boundingBox();
+    const rx = rBefore!.x + rBefore!.width / 2 - 4;
+    const ry = rBefore!.y + rBefore!.height / 2;
+    await page.mouse.move(rx, ry);
+    await page.mouse.down();
+    await page.mouse.move(rx, ry - 90, { steps: 6 });
+    await page.mouse.up();
+    await page.waitForTimeout(160);
+    await expect(rightHandle).toHaveAttribute('aria-expanded', 'false');
+    const lAfterDrag = await leftHandle.boundingBox();
+    const rAfterDrag = await rightHandle.boundingBox();
+    expect(rBefore!.y - rAfterDrag!.y).toBeGreaterThan(55);
+    expect(Math.abs(lAfterDrag!.y - rAfterDrag!.y)).toBeLessThanOrEqual(2);
 
     await ctx.close();
   });

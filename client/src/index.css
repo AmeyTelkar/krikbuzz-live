@@ -735,7 +735,7 @@ html[data-theme='dark'] {
 
 .glove-handle {
   position: fixed;
-  top: 50%;
+  top: var(--glove-top, 50%);
   z-index: 48;
   width: 56px;
   height: 84px;
@@ -748,13 +748,26 @@ html[data-theme='dark'] {
   align-items: center;
   justify-content: center;
   perspective: 420px;
-  cursor: pointer;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
   -webkit-tap-highlight-color: transparent;
   transition:
     transform 240ms cubic-bezier(0.22, 1, 0.36, 1),
     left 260ms cubic-bezier(0.22, 1, 0.36, 1),
     right 260ms cubic-bezier(0.22, 1, 0.36, 1),
     opacity 220ms ease;
+}
+
+.glove-handle.is-dragging {
+  cursor: grabbing;
+  opacity: 1;
+  transition: none;
+}
+
+.glove-handle.is-dragging .glove-press-wrap {
+  transform: scale(1.06);
 }
 
 .glove-handle-left {

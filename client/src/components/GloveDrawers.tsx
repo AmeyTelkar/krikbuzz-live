@@ -2,10 +2,39 @@ import {
   useEffect,
   useRef,
   useState,
+  type CSSProperties,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type PointerEvent as ReactPointerEvent,
   type ReactNode,
   type TouchEvent as ReactTouchEvent,
 } from 'react';
 import { X } from 'lucide-react';
+
+const GLOVE_TOP_STORAGE_KEY = 'krikbuzz-glove-top-pct';
+
+function clampGloveTopPct(pct: number): number {
+  if (typeof window === 'undefined' || window.innerHeight <= 0) {
+    return Math.max(18, Math.min(82, pct));
+  }
+  const vh = window.innerHeight;
+  const headerClear = 56 + 48; // sticky header + half glove height + margin
+  const bottomNavClear = window.innerWidth < 1024 ? 72 + 48 : 48;
+  const minPct = Math.min(50, (headerClear / vh) * 100);
+  const maxPct = Math.max(50, ((vh - bottomNavClear) / vh) * 100);
+  return Math.max(minPct, Math.min(maxPct, pct));
+}
+
+function readStoredGloveTopPct(): number {
+  try {
+    const raw = localStorage.getItem(GLOVE_TOP_STORAGE_KEY);
+    if (raw === null) return 50;
+    const parsed = Number(raw);
+    if (!Number.isFinite(parsed)) return 50;
+    return clampGloveTopPct(parsed);
+  } catch {
+    return 50;
+  }
+}
 
 export type GloveSide = 'left' | 'right';
 export type OpenGloveDrawer = GloveSide | null;
@@ -204,7 +233,10 @@ export function GloveDrawers({
   const [scrollIdleFaded, setScrollIdleFaded] = useState(false);
   const [catchPulseKey, setCatchPulseKey] = useState(0);
   const [catchingSide, setCatchingSide] = useState<'left' | 'right' | 'both' | null>(null);
+  const [gloveTopPct, setGloveTopPct] = useState<number>(() => readStoredGloveTopPct());
+  const [isDraggingGlove, setIsDraggingGlove] = useState(false);
 
+  const layerRef = useRef<HTMLDivElement | null>(null);
   const leftBtnRef = useRef<HTMLButtonElement | null>(null);
   const rightBtnRef = useRef<HTMLButtonElement | null>(null);
   const leftDrawerRef = useRef<HTMLDivElement | null>(null);
@@ -214,6 +246,101 @@ export function GloveDrawers({
   const swipeStartRef = useRef<{ x: number; y: number } | null>(null);
   const idleTimerRef = useRef<number | null>(null);
   const catchTimerRef = useRef<number | null>(null);
+  const suppressClickRef = useRef(false);
+  const dragRef = useRef<{
+    pointerId: number;
+    side: GloveSide;
+    startY: number;
+    startTopPx: number;
+    currentPct: number;
+    moved: boolean;
+  } | null>(null);
+
+  // Re-clamp vertical position cleanly if the viewport resizes/rotates
+  useEffect(() => {
+    const onResize = () => {
+      setGloveTopPct((prev) => clampGloveTopPct(prev));
+    };
+    window.addEventListener('resize', onResize, { passive: true });
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+
+  const persistTopPct = (next: number) => {
+    const clamped = clampGloveTopPct(next);
+    setGloveTopPct(clamped);
+    if (layerRef.current) {
+      layerRef.current.style.setProperty('--glove-top', `${clamped.toFixed(2)}%`);
+    }
+    try {
+      localStorage.setItem(GLOVE_TOP_STORAGE_KEY, clamped.toFixed(2));
+    } catch {
+      // ignore storage quota errors
+    }
+  };
+
+  const handleGlovePointerDown = (side: GloveSide, e: ReactPointerEvent<HTMLButtonElement>) => {
+    if (e.button !== 0 && e.pointerType === 'mouse') return;
+    suppressClickRef.current = false;
+    dragRef.current = {
+      pointerId: e.pointerId,
+      side,
+      startY: e.clientY,
+      startTopPx: (gloveTopPct / 100) * window.innerHeight,
+      currentPct: gloveTopPct,
+      moved: false,
+    };
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      // ignore capture errors on synthetic events
+    }
+  };
+
+  const handleGlovePointerMove = (e: ReactPointerEvent<HTMLButtonElement>) => {
+    const drag = dragRef.current;
+    if (!drag || e.pointerId !== drag.pointerId) return;
+    const dy = e.clientY - drag.startY;
+    if (!drag.moved && Math.abs(dy) <= 6) return;
+
+    if (!drag.moved) {
+      drag.moved = true;
+      setScrollIdleFaded(false);
+      setIsDraggingGlove(true);
+    }
+    const nextPct = clampGloveTopPct(((drag.startTopPx + dy) / window.innerHeight) * 100);
+    drag.currentPct = nextPct;
+    if (layerRef.current) {
+      layerRef.current.style.setProperty('--glove-top', `${nextPct.toFixed(2)}%`);
+    }
+  };
+
+  const endGloveDrag = (e: ReactPointerEvent<HTMLButtonElement>) => {
+    const drag = dragRef.current;
+    if (!drag || e.pointerId !== drag.pointerId) return;
+    try {
+      if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+        e.currentTarget.releasePointerCapture(e.pointerId);
+      }
+    } catch {
+      // ignore release errors
+    }
+    dragRef.current = null;
+    if (drag.moved) {
+      suppressClickRef.current = true;
+      setIsDraggingGlove(false);
+      persistTopPct(drag.currentPct);
+    }
+  };
+
+  const handleGloveKeyDown = (e: ReactKeyboardEvent<HTMLButtonElement>) => {
+    if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      persistTopPct(gloveTopPct - 5);
+    } else if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      persistTopPct(gloveTopPct + 5);
+    }
+  };
 
   const triggerCatch = (side: 'left' | 'right' | 'both', vibrate = false) => {
     const reduced =
@@ -322,6 +449,10 @@ export function GloveDrawers({
   }, [openDrawer, onOpenDrawerChange]);
 
   const toggleSide = (side: GloveSide) => {
+    if (suppressClickRef.current) {
+      suppressClickRef.current = false;
+      return;
+    }
     if (openDrawer === side) {
       onOpenDrawerChange(null);
       return;
@@ -361,7 +492,12 @@ export function GloveDrawers({
       : 'Talk: Fan Chat and Ask';
 
   return (
-    <div className="glove-layer" aria-live="off">
+    <div
+      ref={layerRef}
+      style={{ '--glove-top': `${gloveTopPct.toFixed(2)}%` } as CSSProperties}
+      className="glove-layer"
+      aria-live="off"
+    >
       {/* Dimmed overlay backdrop */}
       {openDrawer && (
         <div
@@ -371,19 +507,26 @@ export function GloveDrawers({
         />
       )}
 
-      {/* Left Edge Glove Handle ("Play") */}
+      {/* Left Edge Glove Handle ("Play") — vertically draggable in sync with Talk */}
       <button
         ref={leftBtnRef}
         type="button"
         aria-label={leftAriaLabel}
         aria-expanded={leftOpen}
         aria-controls="glove-drawer-play"
+        title="Tap to open Play · Drag up or down to reposition"
+        onPointerDown={(e) => handleGlovePointerDown('left', e)}
+        onPointerMove={handleGlovePointerMove}
+        onPointerUp={endGloveDrag}
+        onPointerCancel={endGloveDrag}
+        onKeyDown={handleGloveKeyDown}
         onClick={() => toggleSide('left')}
         className={[
           'glove-handle',
           'glove-handle-left',
-          scrollIdleFaded && !leftOpen ? 'is-scrolling' : '',
+          scrollIdleFaded && !leftOpen && !isDraggingGlove ? 'is-scrolling' : '',
           predictionOpenUnpicked && !leftOpen ? 'is-pulsing' : '',
+          isDraggingGlove ? 'is-dragging' : '',
           leftOpen ? 'is-open' : '',
           rightOpen ? 'is-hidden-behind' : '',
         ]
@@ -399,18 +542,25 @@ export function GloveDrawers({
         )}
       </button>
 
-      {/* Right Edge Glove Handle ("Talk") */}
+      {/* Right Edge Glove Handle ("Talk") — vertically draggable in sync with Play */}
       <button
         ref={rightBtnRef}
         type="button"
         aria-label={rightAriaLabel}
         aria-expanded={rightOpen}
         aria-controls="glove-drawer-talk"
+        title="Tap to open Talk · Drag up or down to reposition"
+        onPointerDown={(e) => handleGlovePointerDown('right', e)}
+        onPointerMove={handleGlovePointerMove}
+        onPointerUp={endGloveDrag}
+        onPointerCancel={endGloveDrag}
+        onKeyDown={handleGloveKeyDown}
         onClick={() => toggleSide('right')}
         className={[
           'glove-handle',
           'glove-handle-right',
-          scrollIdleFaded && !rightOpen ? 'is-scrolling' : '',
+          scrollIdleFaded && !rightOpen && !isDraggingGlove ? 'is-scrolling' : '',
+          isDraggingGlove ? 'is-dragging' : '',
           rightOpen ? 'is-open' : '',
           leftOpen ? 'is-hidden-behind' : '',
         ]
