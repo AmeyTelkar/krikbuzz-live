@@ -51,6 +51,19 @@ export function errorHandler(
     return;
   }
 
+  if (
+    typeof err === 'object' &&
+    err !== null &&
+    (((err as { type?: string }).type === 'entity.too.large') ||
+      ((err as { status?: number }).status === 413))
+  ) {
+    res.status(413).json({
+      error: 'PAYLOAD_TOO_LARGE',
+      message: 'Request body exceeds the 10KB size limit.',
+    });
+    return;
+  }
+
   if (err instanceof SyntaxError && 'status' in err && (err as { status?: number }).status === 400) {
     res.status(400).json({
       error: 'INVALID_JSON',

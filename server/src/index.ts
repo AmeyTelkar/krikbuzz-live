@@ -75,6 +75,7 @@ async function bootstrap(): Promise<void> {
     redisBus,
     corsOrigins: cfg.corsOrigins,
     isProduction: cfg.NODE_ENV === 'production',
+    trustProxy: cfg.TRUST_PROXY,
     maxConnectionsPerIp: cfg.WS_MAX_CONNECTIONS_PER_IP,
     heartbeatMs: cfg.WS_HEARTBEAT_MS,
     maxBufferedBytes: cfg.WS_MAX_BUFFERED_BYTES,

@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { getInitials, type ChatMessage, type PublicUser } from '@krikbuzz/shared';
+import { getInitials, sanitizeUserText, type ChatMessage, type PublicUser } from '@krikbuzz/shared';
 import type { DbPool } from '../db.js';
 import { withTransaction } from '../db.js';
 import { AppError } from '../errors.js';
@@ -86,8 +86,9 @@ export async function postChatMessage(opts: {
   user: PublicUser;
   text: string;
   clientRequestId?: string;
+  allowModerationLlm?: boolean;
 }): Promise<{ message: ChatMessage; remainingQuota: number; duplicate: boolean }> {
-  const cleanText = opts.text.normalize('NFKC').trim();
+  const cleanText = sanitizeUserText(opts.text);
   if (cleanText.length === 0 || cleanText.length > 280) {
     throw new AppError(400, 'VALIDATION_ERROR', 'Message must be between 1 and 280 characters.');
   }
@@ -142,7 +143,9 @@ export async function postChatMessage(opts: {
     );
   }
 
-  const verdict = await moderateChatMessage(cleanText, opts.llm);
+  const verdict = await moderateChatMessage(cleanText, opts.llm, {
+    allowLlm: opts.allowModerationLlm,
+  });
   if (!verdict.allowed) {
     if (verdict.statusOnBlock === 503) {
       throw new AppError(503, 'MODERATION_UNAVAILABLE', verdict.reason, {

@@ -9,12 +9,16 @@ import {
   AskInputSchema,
   AuthLoginSchema,
   AuthSignupSchema,
+  BallsHistoryQuerySchema,
+  BallsQuerySchema,
   ChatInputSchema,
   computeNextPredictableOver,
   computeRunRate,
   formatOvers,
+  MatchIdParamSchema,
   PredictionInputSchema,
   PushSubscribeSchema,
+  PushUnsubscribeSchema,
   SimulateInputSchema,
   type InningsSummary,
   type MatchListItem,
@@ -25,6 +29,7 @@ import { AppError, errorHandler } from './errors.js';
 import {
   createAuthMiddleware,
   createAuthThrottle,
+  createDailyQuotaTracker,
   loginUser,
   signupUser,
 } from './auth/service.js';
@@ -58,8 +63,22 @@ export function createApp(deps: AppDependencies): Express {
   const app = express();
   const { cfg, pool, cache, hub, redisBus, llm, push } = deps;
 
+  app.disable('x-powered-by');
   if (cfg.TRUST_PROXY > 0) {
     app.set('trust proxy', cfg.TRUST_PROXY);
+  }
+
+  // Derive exact same-origin WebSocket URLs for CSP connect-src (never wildcard ws:/wss:)
+  const wsConnectOrigins = new Set<string>(["'self'"]);
+  for (const rawOrigin of [cfg.PUBLIC_ORIGIN, ...cfg.corsOrigins]) {
+    try {
+      const u = new URL(rawOrigin);
+      const wsProto = u.protocol === 'https:' ? 'wss:' : 'ws:';
+      wsConnectOrigins.add(u.origin);
+      wsConnectOrigins.add(`${wsProto}//${u.host}`);
+    } catch {
+      // skip invalid origin strings
+    }
   }
 
   app.use(
@@ -67,33 +86,45 @@ export function createApp(deps: AppDependencies): Express {
       contentSecurityPolicy: {
         directives: {
           defaultSrc: ["'self'"],
-          scriptSrc: ["'self'", "'unsafe-inline'"], // inline theme pre-paint snippet only
+          scriptSrc: ["'self'"], // strict: zero unsafe-inline scripts
           styleSrc: ["'self'", "'unsafe-inline'"],
           imgSrc: ["'self'", 'data:', 'blob:'],
           fontSrc: ["'self'", 'data:'],
-          connectSrc: ["'self'", 'ws:', 'wss:'],
+          connectSrc: [...wsConnectOrigins],
+          baseUri: ["'self'"],
+          formAction: ["'self'"],
           objectSrc: ["'none'"],
           frameAncestors: ["'none'"],
         },
       },
+      noSniff: true,
+      referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
       crossOriginEmbedderPolicy: false,
     }),
   );
 
-  app.use(
+  // Strict same-origin / configured-origin CORS in ALL environments (no wildcard allow)
+  app.use((req, res, next) => {
+    const requestHost = req.headers.host;
     cors({
       origin(origin, callback) {
         if (!origin) return callback(null, true); // curl / native clients / same-origin
-        if (cfg.corsOrigins.includes(origin) || cfg.NODE_ENV !== 'production') {
-          return callback(null, true);
+        if (cfg.corsOrigins.includes(origin)) return callback(null, true);
+        try {
+          const parsedOrigin = new URL(origin);
+          if (requestHost && parsedOrigin.host === requestHost) {
+            return callback(null, true);
+          }
+        } catch {
+          return callback(new AppError(403, 'CORS_BLOCKED', 'Origin not allowed.'));
         }
         return callback(new AppError(403, 'CORS_BLOCKED', 'Origin not allowed.'));
       },
       credentials: false,
-    }),
-  );
+    })(req, res, next);
+  });
 
-  app.use(express.json({ limit: '64kb' }));
+  app.use(express.json({ limit: '10kb' }));
 
   const authCtx = {
     pool,
@@ -101,9 +132,12 @@ export function createApp(deps: AppDependencies): Express {
     jwtExpiresIn: cfg.JWT_EXPIRES_IN,
   };
   const { requireAuth, optionalAuth, requireAdmin } = createAuthMiddleware(authCtx);
-  const authThrottle = createAuthThrottle(30, 60_000);
-  const askThrottle = createAuthThrottle(20, 60_000);
-  const adminStepThrottle = createAuthThrottle(10, 60_000);
+  // Keyed by IP + email (30/min) with generous per-IP ceiling (150/min) for 50+ test clients behind one IP
+  const authThrottle = createAuthThrottle(30, 60_000, { keyByEmail: true, maxIpAttempts: 150 });
+  const askThrottle = createAuthThrottle(30, 60_000, { maxIpAttempts: 150 });
+  const adminStepThrottle = createAuthThrottle(10, 60_000, { maxIpAttempts: 30 });
+  const askDailyQuota = createDailyQuotaTracker(cfg.ASK_USER_DAILY_LIMIT);
+  const modDailyQuota = createDailyQuotaTracker(cfg.MODERATION_USER_DAILY_LIMIT);
 
   // =========================================================
   // Exact Evaluator Contract Routes (registered before SPA!)
@@ -261,7 +295,7 @@ export function createApp(deps: AppDependencies): Express {
 
   app.get('/api/matches/:id', async (req, res, next) => {
     try {
-      const matchId = String(req.params.id ?? '');
+      const { id: matchId } = MatchIdParamSchema.parse(req.params);
       const mRes = await pool.query<MatchRow>('SELECT * FROM matches WHERE id = $1', [matchId]);
       const row = mRes.rows[0];
       if (!row) {
@@ -285,7 +319,7 @@ export function createApp(deps: AppDependencies): Express {
 
   app.get('/api/matches/:id/scorecard', async (req, res, next) => {
     try {
-      const matchId = String(req.params.id ?? '');
+      const { id: matchId } = MatchIdParamSchema.parse(req.params);
       const mRes = await pool.query<MatchRow>('SELECT * FROM matches WHERE id = $1', [matchId]);
       const row = mRes.rows[0];
       if (!row) {
@@ -307,25 +341,13 @@ export function createApp(deps: AppDependencies): Express {
 
   app.get('/api/matches/:id/balls', async (req, res, next) => {
     try {
-      const matchId = String(req.params.id ?? '');
-      const rawSince = req.query.since;
-      let since = 0;
-      if (rawSince !== undefined && rawSince !== '') {
-        if (typeof rawSince !== 'string' || !/^\d+$/.test(rawSince)) {
-          throw new AppError(
-            400,
-            'INVALID_CURSOR',
-            'Query parameter "since" must be a non-negative integer.',
-          );
-        }
-        since = Number(rawSince);
-      }
-
-      const rawLimit = req.query.limit;
+      const { id: matchId } = MatchIdParamSchema.parse(req.params);
+      const query = BallsQuerySchema.parse(req.query);
+      const since = query.since !== undefined ? Number(query.since) : 0;
       const pageMax = cfg.BALLS_PAGE_MAX;
       const limit =
-        typeof rawLimit === 'string' && /^\d+$/.test(rawLimit)
-          ? Math.min(pageMax, Math.max(1, Number(rawLimit)))
+        query.limit !== undefined
+          ? Math.min(pageMax, Math.max(1, Number(query.limit)))
           : pageMax;
 
       const mRes = await pool.query<{ last_seq: number }>(
@@ -349,15 +371,11 @@ export function createApp(deps: AppDependencies): Express {
 
   app.get('/api/matches/:id/balls/history', async (req, res, next) => {
     try {
-      const matchId = String(req.params.id ?? '');
-      const rawBefore = req.query.before;
-      const before =
-        typeof rawBefore === 'string' && /^\d+$/.test(rawBefore) ? Number(rawBefore) : Number.MAX_SAFE_INTEGER;
-      const rawLimit = req.query.limit;
+      const { id: matchId } = MatchIdParamSchema.parse(req.params);
+      const query = BallsHistoryQuerySchema.parse(req.query);
+      const before = query.before !== undefined ? Number(query.before) : Number.MAX_SAFE_INTEGER;
       const limit =
-        typeof rawLimit === 'string' && /^\d+$/.test(rawLimit)
-          ? Math.min(100, Math.max(1, Number(rawLimit)))
-          : 40;
+        query.limit !== undefined ? Math.min(100, Math.max(1, Number(query.limit))) : 40;
 
       const ballsRes = await pool.query<BallRow>(
         `SELECT * FROM balls
@@ -378,7 +396,7 @@ export function createApp(deps: AppDependencies): Express {
 
   app.post('/api/matches/:id/predictions', requireAuth, async (req, res, next) => {
     try {
-      const matchId = String(req.params.id ?? '');
+      const { id: matchId } = MatchIdParamSchema.parse(req.params);
       const input = PredictionInputSchema.parse(req.body);
       const user = req.user!;
 
@@ -471,7 +489,7 @@ export function createApp(deps: AppDependencies): Express {
 
   app.get('/api/matches/:id/predictions/me', requireAuth, async (req, res, next) => {
     try {
-      const matchId = String(req.params.id ?? '');
+      const { id: matchId } = MatchIdParamSchema.parse(req.params);
       const mRes = await pool.query<MatchRow>('SELECT * FROM matches WHERE id = $1', [matchId]);
       const row = mRes.rows[0];
       if (!row) {
@@ -500,7 +518,7 @@ export function createApp(deps: AppDependencies): Express {
 
   app.get('/api/matches/:id/leaderboard', async (req, res, next) => {
     try {
-      const matchId = String(req.params.id ?? '');
+      const { id: matchId } = MatchIdParamSchema.parse(req.params);
       const mRes = await pool.query<{ active_cycle_id: number; last_seq: number }>(
         'SELECT active_cycle_id, last_seq FROM matches WHERE id = $1',
         [matchId],
@@ -522,7 +540,7 @@ export function createApp(deps: AppDependencies): Express {
 
   app.get('/api/matches/:id/chat', async (req, res, next) => {
     try {
-      const matchId = String(req.params.id ?? '');
+      const { id: matchId } = MatchIdParamSchema.parse(req.params);
       const exists = await pool.query('SELECT id FROM matches WHERE id = $1', [matchId]);
       if (exists.rows.length === 0) {
         throw new AppError(404, 'MATCH_NOT_FOUND', `Match "${matchId}" was not found.`);
@@ -536,7 +554,7 @@ export function createApp(deps: AppDependencies): Express {
 
   app.post('/api/matches/:id/chat', requireAuth, async (req, res, next) => {
     try {
-      const matchId = String(req.params.id ?? '');
+      const { id: matchId } = MatchIdParamSchema.parse(req.params);
       const input = ChatInputSchema.parse(req.body);
       const exists = await pool.query<{ last_seq: number }>(
         'SELECT last_seq FROM matches WHERE id = $1',
@@ -546,6 +564,7 @@ export function createApp(deps: AppDependencies): Express {
         throw new AppError(404, 'MATCH_NOT_FOUND', `Match "${matchId}" was not found.`);
       }
 
+      const allowModerationLlm = modDailyQuota.consume(`user:${req.user!.id}`);
       const result = await postChatMessage({
         pool,
         redisBus,
@@ -554,6 +573,7 @@ export function createApp(deps: AppDependencies): Express {
         user: req.user!,
         text: input.text,
         clientRequestId: input.clientRequestId,
+        allowModerationLlm,
       });
 
       if (!result.duplicate) {
@@ -577,7 +597,7 @@ export function createApp(deps: AppDependencies): Express {
 
   app.post('/api/matches/:id/ask', askThrottle, optionalAuth, async (req, res, next) => {
     try {
-      const matchId = String(req.params.id ?? '');
+      const { id: matchId } = MatchIdParamSchema.parse(req.params);
       const input = AskInputSchema.parse(req.body);
       const mRes = await pool.query<MatchRow>('SELECT * FROM matches WHERE id = $1', [matchId]);
       const row = mRes.rows[0];
@@ -585,11 +605,14 @@ export function createApp(deps: AppDependencies): Express {
         throw new AppError(404, 'MATCH_NOT_FOUND', `Match "${matchId}" was not found.`);
       }
 
+      const quotaKey = req.user ? `user:${req.user.id}` : `ip:${req.ip || 'unknown'}`;
+      const allowLlm = askDailyQuota.consume(quotaKey);
       const answer = await answerMatchQuestion({
         question: input.question,
         state: row.snapshot,
         asOfSeq: Number(row.last_seq),
         llm,
+        allowLlm,
       });
       res.status(200).json(answer);
     } catch (err) {
@@ -599,7 +622,7 @@ export function createApp(deps: AppDependencies): Express {
 
   app.get('/api/matches/:id/summaries', async (req, res, next) => {
     try {
-      const matchId = String(req.params.id ?? '');
+      const { id: matchId } = MatchIdParamSchema.parse(req.params);
       const sRes = await pool.query<{
         match_id: string;
         cycle_id: number;
@@ -645,7 +668,7 @@ export function createApp(deps: AppDependencies): Express {
 
   app.post('/api/matches/:id/simulate', requireAuth, requireAdmin, adminStepThrottle, async (req, res, next) => {
     try {
-      const matchId = String(req.params.id ?? '');
+      const { id: matchId } = MatchIdParamSchema.parse(req.params);
       const input = SimulateInputSchema.parse(req.body ?? {});
 
       const mRes = await pool.query<MatchRow>('SELECT * FROM matches WHERE id = $1', [matchId]);
@@ -847,13 +870,10 @@ export function createApp(deps: AppDependencies): Express {
 
   app.post('/api/push/unsubscribe', requireAuth, async (req, res, next) => {
     try {
-      const endpoint = typeof req.body?.endpoint === 'string' ? req.body.endpoint : '';
-      if (!endpoint) {
-        throw new AppError(400, 'VALIDATION_ERROR', 'endpoint is required.');
-      }
+      const input = PushUnsubscribeSchema.parse(req.body);
       await pool.query(
         'DELETE FROM push_subscriptions WHERE user_id = $1 AND endpoint = $2',
-        [req.user!.id, endpoint],
+        [req.user!.id, input.endpoint],
       );
       res.status(200).json({ subscribed: false });
     } catch (err) {

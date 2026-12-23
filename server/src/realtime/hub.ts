@@ -1,7 +1,11 @@
 import type { IncomingMessage } from 'node:http';
 import { WebSocket, WebSocketServer } from 'ws';
 import type { Server } from 'node:http';
-import type { BallEvent, WsEvent } from '@krikbuzz/shared';
+import {
+  WsClientMessageSchema,
+  type BallEvent,
+  type WsEvent,
+} from '@krikbuzz/shared';
 import type { DbPool } from '../db.js';
 import { logger } from '../logger.js';
 import { ballRowToEvent, type BallRow } from '../matches/snapshot.js';
@@ -27,6 +31,7 @@ export interface HubOptions {
   redisBus: RedisBus | null;
   corsOrigins: string[];
   isProduction: boolean;
+  trustProxy?: number;
   maxConnectionsPerIp: number;
   heartbeatMs: number;
   maxBufferedBytes: number;
@@ -55,7 +60,7 @@ export class RealtimeHub {
   constructor(private readonly opts: HubOptions) {
     this.wss = new WebSocketServer({
       noServer: true,
-      maxPayload: 16 * 1024, // public read-only stream; tiny payload limit
+      maxPayload: 2 * 1024, // strict 2KB inbound payload cap for public read-only stream
     });
 
     this.heartbeatTimer = setInterval(() => this.runHeartbeat(), opts.heartbeatMs);
@@ -85,9 +90,10 @@ export class RealtimeHub {
         return;
       }
 
-      // Check browser Origin when present; never exclude non-browser native ws clients
+      // Check browser Origin whenever present (same-origin host OR explicit allowlist).
+      // Native non-browser ws clients without an Origin header continue to connect cleanly.
       const origin = req.headers.origin;
-      if (origin && this.opts.isProduction && !this.opts.corsOrigins.includes(origin)) {
+      if (origin && !this.isAllowedOrigin(origin, req.headers.host)) {
         logger.warn({ origin }, 'Rejected WebSocket upgrade from disallowed origin');
         socket.write('HTTP/1.1 403 Forbidden\r\n\r\n');
         socket.destroy();
@@ -108,10 +114,31 @@ export class RealtimeHub {
     });
   }
 
+  private isAllowedOrigin(origin: string, requestHost: string | undefined): boolean {
+    if (this.opts.corsOrigins.includes(origin)) return true;
+    try {
+      const originUrl = new URL(origin);
+      if (requestHost && originUrl.host === requestHost) return true;
+    } catch {
+      return false;
+    }
+    return false;
+  }
+
   private clientIp(req: IncomingMessage): string {
-    const fwd = req.headers['x-forwarded-for'];
-    if (typeof fwd === 'string' && fwd.length > 0) {
-      return fwd.split(',')[0]!.trim();
+    const hops = this.opts.trustProxy ?? 0;
+    if (hops > 0) {
+      const fwd = req.headers['x-forwarded-for'];
+      if (typeof fwd === 'string' && fwd.length > 0) {
+        const parts = fwd
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean);
+        if (parts.length > 0) {
+          const idx = Math.max(0, parts.length - hops);
+          return parts[idx]!;
+        }
+      }
     }
     return req.socket.remoteAddress ?? 'unknown';
   }
@@ -129,6 +156,35 @@ export class RealtimeHub {
   }
 
   private async handleConnection(ws: WebSocket, url: URL, ip: string): Promise<void> {
+    // Attach inbound message validator synchronously BEFORE any async DB await
+    // so frames sent immediately on `open` are never dropped or bypassed.
+    let activeEntry: ClientEntry | null = null;
+    ws.on('message', (raw) => {
+      let decoded: unknown;
+      try {
+        decoded = JSON.parse(String(raw));
+      } catch {
+        this.sendJson(ws, {
+          type: 'error',
+          code: 'INVALID_JSON',
+          message: 'Malformed WebSocket JSON message.',
+        });
+        ws.close(1008, 'Malformed JSON message');
+        return;
+      }
+      const parsed = WsClientMessageSchema.safeParse(decoded);
+      if (!parsed.success) {
+        this.sendJson(ws, {
+          type: 'error',
+          code: 'INVALID_MESSAGE',
+          message: 'Unsupported WebSocket client message.',
+        });
+        ws.close(1008, 'Invalid client message');
+        return;
+      }
+      if (activeEntry) activeEntry.alive = true;
+    });
+
     const matchId = (url.searchParams.get('matchId') ?? 'demo').trim();
     const rawSince = url.searchParams.get('since');
     let since = 0;
@@ -185,6 +241,7 @@ export class RealtimeHub {
       this.rooms.set(matchId, room);
     }
     room.add(entry);
+    activeEntry = entry;
 
     ws.on('pong', () => {
       entry.alive = true;

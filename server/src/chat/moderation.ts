@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { sanitizeUserText } from '@krikbuzz/shared';
 import type { LlmProvider } from '../ai/provider.js';
 
 export type ModerationCategory =
@@ -59,7 +60,7 @@ export function runLocalPrecheck(text: string): {
   category: ModerationCategory;
   reason: string;
 } {
-  const normalized = text.normalize('NFKC').replace(/\s+/g, ' ').trim();
+  const normalized = sanitizeUserText(text);
   for (const rule of SEVERE_ABUSE_PATTERNS) {
     if (rule.regex.test(normalized)) {
       return { decision: 'block', category: rule.category, reason: rule.reason };
@@ -88,8 +89,10 @@ export function runLocalPrecheck(text: string): {
 export async function moderateChatMessage(
   text: string,
   llm: LlmProvider,
+  options?: { allowLlm?: boolean },
 ): Promise<ModerationVerdict> {
-  const precheck = runLocalPrecheck(text);
+  const sanitized = sanitizeUserText(text);
+  const precheck = runLocalPrecheck(sanitized);
   if (precheck.decision === 'block') {
     return {
       allowed: false,
@@ -101,7 +104,12 @@ export async function moderateChatMessage(
     };
   }
 
-  if (llm.isConfigured() && !llm.isCircuitOpen() && (await llm.hasReservedBudgetHeadroom())) {
+  if (
+    options?.allowLlm !== false &&
+    llm.isConfigured() &&
+    !llm.isCircuitOpen() &&
+    (await llm.hasReservedBudgetHeadroom())
+  ) {
     try {
       const res = await llm.complete({
         purpose: 'moderation',
@@ -115,7 +123,7 @@ export async function moderateChatMessage(
           'Block harassment, slurs, hate speech, threats of violence, or spam.',
           'Reply ONLY with JSON: {"allowed": boolean, "category": "clean"|"harassment"|"threat"|"hate_speech"|"slur"|"spam", "reason": "short plain reason"}.',
         ].join(' '),
-        user: JSON.stringify({ message: text }),
+        user: JSON.stringify({ message: sanitized }),
       });
 
       const parsed = LlmModerationSchema.safeParse(JSON.parse(res.content));

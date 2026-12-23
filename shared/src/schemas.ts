@@ -228,66 +228,141 @@ export const AskToolNameSchema = z.enum([
 ]);
 export type AskToolName = z.infer<typeof AskToolNameSchema>;
 
+/**
+ * Normalizes untrusted user text for storage, moderation, and Ask prompts:
+ * - NFKC normalization collapses full-width/homoglyph compatibility variants.
+ * - Strips zero-width, bidi override, BOM, and ASCII control characters used to evade filters.
+ */
+export function sanitizeUserText(input: string): string {
+  return input
+    .normalize('NFKC')
+    // eslint-disable-next-line no-control-regex
+    .replace(/[\u0000-\u001F\u007F\u200B-\u200F\u202A-\u202E\u2060-\u206F\uFEFF]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+export const WsClientMessageSchema = z
+  .object({
+    type: z.literal('ping'),
+  })
+  .strict();
+
+export const MatchIdParamSchema = z
+  .object({
+    id: z
+      .string()
+      .trim()
+      .min(1, 'Match id is required.')
+      .max(64, 'Match id is too long.')
+      .regex(/^[a-zA-Z0-9_-]+$/, 'Match id contains invalid characters.'),
+  })
+  .strict();
+
+export const BallsQuerySchema = z
+  .object({
+    since: z.string().regex(/^\d+$/, 'Query parameter "since" must be a non-negative integer.').optional(),
+    limit: z.string().regex(/^\d+$/, 'Query parameter "limit" must be a positive integer.').optional(),
+  })
+  .strict();
+
+export const BallsHistoryQuerySchema = z
+  .object({
+    before: z.string().regex(/^\d+$/, 'Query parameter "before" must be a non-negative integer.').optional(),
+    limit: z.string().regex(/^\d+$/, 'Query parameter "limit" must be a positive integer.').optional(),
+  })
+  .strict();
+
 // HTTP request schemas
-export const AuthSignupSchema = z.object({
-  email: z.string().trim().email('Enter a valid email address.').max(254),
-  password: z
-    .string()
-    .min(8, 'Password must be at least 8 characters.')
-    .max(128, 'Password must be at most 128 characters.'),
-  name: z
-    .string()
-    .trim()
-    .min(1, 'Name is required.')
-    .max(60, 'Name must be 60 characters or fewer.'),
-});
+// Signup explicitly strips unknown fields (including client-supplied role:"admin")
+// and the server always hardcodes role = 'fan'.
+export const AuthSignupSchema = z
+  .object({
+    email: z.string().trim().email('Enter a valid email address.').max(254),
+    password: z
+      .string()
+      .min(8, 'Password must be at least 8 characters.')
+      .max(128, 'Password must be at most 128 characters.'),
+    name: z
+      .string()
+      .trim()
+      .min(1, 'Name is required.')
+      .max(60, 'Name must be 60 characters or fewer.'),
+  })
+  .strip();
 
-export const AuthLoginSchema = z.object({
-  email: z.string().trim().email('Enter a valid email address.').max(254),
-  password: z.string().min(1, 'Password is required.').max(128),
-});
+export const AuthLoginSchema = z
+  .object({
+    email: z.string().trim().email('Enter a valid email address.').max(254),
+    password: z.string().min(1, 'Password is required.').max(128),
+  })
+  .strict();
 
-export const PredictionInputSchema = z.object({
-  innings: z.union([z.literal(1), z.literal(2)]),
-  over: z.number().int().min(1).max(20),
-  bucket: PredictionBucketSchema,
-  cycleId: z.number().int().min(1).optional(),
-});
+export const PredictionInputSchema = z
+  .object({
+    innings: z.union([z.literal(1), z.literal(2)]),
+    over: z.number().int().min(1).max(20),
+    bucket: PredictionBucketSchema,
+    cycleId: z.number().int().min(1).optional(),
+  })
+  .strict();
 
-export const ChatInputSchema = z.object({
-  text: z
-    .string()
-    .trim()
-    .min(1, 'Message cannot be empty.')
-    .max(280, 'Message must be 280 characters or fewer.'),
-  clientRequestId: z.string().trim().min(1).max(80).optional(),
-});
+export const ChatInputSchema = z
+  .object({
+    text: z
+      .string()
+      .trim()
+      .min(1, 'Message cannot be empty.')
+      .max(280, 'Message must be 280 characters or fewer.'),
+    clientRequestId: z.string().trim().min(1).max(80).optional(),
+  })
+  .strict();
 
-export const AskInputSchema = z.object({
-  question: z
-    .string()
-    .trim()
-    .min(1, 'Ask a question about the match.')
-    .max(300, 'Question must be 300 characters or fewer.'),
-});
+export const AskInputSchema = z
+  .object({
+    question: z
+      .string()
+      .trim()
+      .min(1, 'Ask a question about the match.')
+      .max(300, 'Question must be 300 characters or fewer.'),
+  })
+  .strict();
 
 export const SimulateInputSchema = z
   .object({
     action: z.enum(['step', 'pause', 'resume', 'restart', 'speed']).default('step'),
     intervalMs: z.number().int().min(250).max(10000).optional(),
   })
+  .strict()
   .default({ action: 'step' });
 
-export const PushSubscribeSchema = z.object({
-  matchId: z.string().min(1).max(64).default('demo'),
-  subscription: z.object({
+export const PushSubscribeSchema = z
+  .object({
+    matchId: z
+      .string()
+      .min(1)
+      .max(64)
+      .regex(/^[a-zA-Z0-9_-]+$/)
+      .default('demo'),
+    subscription: z
+      .object({
+        endpoint: z.string().url().max(2000),
+        keys: z
+          .object({
+            p256dh: z.string().min(1).max(500),
+            auth: z.string().min(1).max(500),
+          })
+          .strict(),
+      })
+      .strict(),
+  })
+  .strict();
+
+export const PushUnsubscribeSchema = z
+  .object({
     endpoint: z.string().url().max(2000),
-    keys: z.object({
-      p256dh: z.string().min(1).max(500),
-      auth: z.string().min(1).max(500),
-    }),
-  }),
-});
+  })
+  .strict();
 
 export interface PublicUser {
   id: string;

@@ -17,16 +17,7 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <title>Krikbuzz Live — Live T20 Match Centre</title>
-    <script>
-      (function () {
-        try {
-          var saved = localStorage.getItem('krikbuzz-theme');
-          if (saved === 'light' || saved === 'dark') {
-            document.documentElement.setAttribute('data-theme', saved);
-          }
-        } catch (e) {}
-      })();
-    </script>
+    <script src="/theme-init.js"></script>
   </head>
   <body>
     <a href="#main-content" class="skip-link">Skip to live match</a>

@@ -4,6 +4,7 @@ import {
   computeChaseLine,
   computeRunRate,
   formatOvers,
+  sanitizeUserText,
   type AskToolName,
   type CricketMatchState,
 } from '@krikbuzz/shared';
@@ -488,20 +489,36 @@ export async function answerMatchQuestion(opts: {
   state: CricketMatchState;
   asOfSeq: number;
   llm: LlmProvider;
+  allowLlm?: boolean;
 }): Promise<AskAnswer> {
-  const deterministic = classifyIntentDeterministically(opts.question, opts.state);
+  const cleanQuestion = sanitizeUserText(opts.question);
+  if (cleanQuestion.length === 0) {
+    return executeAskTool(
+      opts.state,
+      opts.asOfSeq,
+      {
+        tool: 'refuse',
+        playerName: null,
+        overNumber: null,
+        innings: null,
+        refusalReason: 'Please ask a clear question about this match.',
+      },
+      'deterministic-fallback',
+    );
+  }
+  const deterministic = classifyIntentDeterministically(cleanQuestion, opts.state);
 
   // Immediately enforce hard refusals (injection / future / weather) without trusting LLM
   if (
     deterministic.tool === 'refuse' &&
     /ignore|will win|weather|rain|pitch|secret|api[ _]?key|password|score is \d+/i.test(
-      opts.question,
+      cleanQuestion,
     )
   ) {
     return executeAskTool(opts.state, opts.asOfSeq, deterministic, 'deterministic-fallback');
   }
 
-  if (opts.llm.isConfigured() && !opts.llm.isCircuitOpen()) {
+  if (opts.allowLlm !== false && opts.llm.isConfigured() && !opts.llm.isCircuitOpen()) {
     const hasBudget = await opts.llm.hasReservedBudgetHeadroom();
     if (hasBudget) {
       try {
@@ -518,7 +535,7 @@ export async function answerMatchQuestion(opts: {
             'Known players: ' + allPlayerNames(opts.state).join(', '),
             'Reply ONLY with JSON: {"tool": string, "playerName": string|null, "overNumber": number|null, "innings": 1|2|null, "refusalReason": string|null}.',
           ].join(' '),
-          user: JSON.stringify({ question: opts.question }),
+          user: JSON.stringify({ question: cleanQuestion }),
         });
 
         const parsed = IntentParseSchema.safeParse(JSON.parse(res.content));

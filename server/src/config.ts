@@ -54,6 +54,8 @@ const EnvSchema = z.object({
   LLM_BATCH_MAX: z.coerce.number().int().min(1).max(10).default(4),
   LLM_BATCH_WAIT_MS: z.coerce.number().int().min(200).max(10000).default(1800),
   COMMENTARY_JOB_TTL_MS: z.coerce.number().int().min(10000).max(3600000).default(180000),
+  ASK_USER_DAILY_LIMIT: z.coerce.number().int().min(1).max(10000).default(120),
+  MODERATION_USER_DAILY_LIMIT: z.coerce.number().int().min(1).max(10000).default(240),
 
   REDIS_URL: z.string().default(''),
 
@@ -94,9 +96,15 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
 
   const data = parsed.data;
   if (data.NODE_ENV === 'production') {
-    if (data.JWT_SECRET.length < 32 || data.JWT_SECRET.includes('replace-with-a-32')) {
+    const secretBytes = Buffer.byteLength(data.JWT_SECRET, 'utf8');
+    const uniqueChars = new Set(data.JWT_SECRET).size;
+    if (
+      secretBytes < 32 ||
+      uniqueChars < 10 ||
+      /replace-with|dev-only|changeme|example/i.test(data.JWT_SECRET)
+    ) {
       throw new Error(
-        'Production startup blocked: JWT_SECRET must be a unique secret of at least 32 characters.',
+        'Production startup blocked: JWT_SECRET must be a random secret of at least 32 bytes.',
       );
     }
   }
