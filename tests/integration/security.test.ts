@@ -12,7 +12,10 @@ import { changeUserPassword } from '../../server/src/auth/service.js';
 import { LlmProvider } from '../../server/src/ai/provider.js';
 import { RealtimeHub } from '../../server/src/realtime/hub.js';
 import { PushNotifier } from '../../server/src/realtime/push.js';
-import type { CommittedDeliveryResult } from '../../server/src/simulator/engine.js';
+import {
+  commitNextDelivery,
+  type CommittedDeliveryResult,
+} from '../../server/src/simulator/engine.js';
 
 const testDbUrl =
   process.env.TEST_DATABASE_URL ??
@@ -194,26 +197,23 @@ describe('Security hardening integration tests', () => {
       .send({ question: 'Who is the top scorer?', extraField: true });
     expect(unknownField.status).toBe(400);
 
-    // Prediction for an already-locked over (completed-1 is finished, and on demo pick an over strictly earlier than nextPredictableOver)
+    // Commit at least 1 delivery so that ball's over is guaranteed started/locked even on a fresh empty DB
     const signup = await api.post('/api/auth/signup').send({
       email: `lock-${Date.now()}@krikbuzz.test`,
       password: 'StrongPassword!123',
       name: 'Lock Tester',
     });
     const fanToken = signup.body.token as string;
-    const snap = await api.get('/api/matches/demo');
-    const nextWin = snap.body.nextPredictableOver as { innings: 1 | 2; over: number } | null;
-    const lockedTarget = nextWin
-      ? { innings: nextWin.innings, over: Math.max(1, nextWin.over - 1) }
-      : { innings: 1, over: 1 };
-    if (nextWin && nextWin.over === 1 && nextWin.innings === 2) {
-      lockedTarget.innings = 1;
-      lockedTarget.over = 1;
-    }
+    const committed = await commitNextDelivery(pool, 'demo');
+    expect(committed).not.toBeNull();
     const predLocked = await api
       .post('/api/matches/demo/predictions')
       .set('Authorization', `Bearer ${fanToken}`)
-      .send({ innings: lockedTarget.innings, over: lockedTarget.over, bucket: '6-10' });
+      .send({
+        innings: committed!.ball.innings,
+        over: committed!.ball.over,
+        bucket: '6-10',
+      });
     expect(predLocked.status).toBe(409);
   });
 

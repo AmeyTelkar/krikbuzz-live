@@ -31,6 +31,7 @@ async function seedCompletedSimulatedMatch(
   },
 ): Promise<void> {
   await withTransaction(pool, async (client) => {
+    await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`seed:${opts.id}`]);
     const existing = await client.query('SELECT id FROM matches WHERE id = $1', [opts.id]);
     if (existing.rows.length > 0) return;
 
@@ -239,6 +240,7 @@ async function seedUpcomingMatch(
 export async function runSeed(pool: DbPool, cfg: AppConfig): Promise<void> {
   // 1. Seed live "demo" match
   await withTransaction(pool, async (client) => {
+    await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', ['seed:demo']);
     const existing = await client.query('SELECT id FROM matches WHERE id = $1', ['demo']);
     if (existing.rows.length === 0) {
       const initial = createInitialMatchState('demo', 1, PUNE_FALCONS, SOLAPUR_STRIKERS, true);

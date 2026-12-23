@@ -20,7 +20,7 @@
     "db:migrate": "npm --workspace server run db:migrate",
     "db:seed": "npm --workspace server run db:seed",
     "test": "vitest run tests/unit",
-    "test:integration": "vitest run tests/integration",
+    "test:integration": "vitest run tests/integration --no-file-parallelism",
     "test:contract": "node scripts/contract.mjs",
     "test:realtime": "node scripts/loadtest.mjs --clients 50 --seconds 90",
     "test:e2e": "playwright test",

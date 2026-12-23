@@ -1,21 +1,49 @@
 # Krikbuzz Live
 
-A mobile-first, real-time simulated T20 cricket match centre built for Round 2 of the Full Stack Developer coding challenge. Opens directly on a live simulated match (`demo`: Solapur Strikers vs Pune Falcons) with sub-second native WebSocket delivery, strict cursor replay, transactional next-over predictions, moderated fan chat, and grounded match Q&A.
+A mobile-first, real-time simulated T20 cricket match centre built for Round 2 of the Full Stack Developer coding challenge. Opens directly on a live simulated match (`demo`: Solapur Strikers vs Pune Falcons) with sub-second native WebSocket delivery, strict cursor replay, transactional next-over predictions, moderated fan chat, grounded match Q&A, interactive 3D cricket ball dragging, and draggable 3D wicketkeeping glove drawers on both desktop and mobile.
 
-> Verified status: Local PostgreSQL 18.3 migrations, seed, 34/34 unit tests, 3/3 Postgres integration tests, contract checks, production builds, and the 50-client WebSocket benchmark (1,650 pairs, 0 missing, 0 duplicate, 0 out-of-order, p95 15 ms, max 57 ms) all pass. Pending: Playwright screenshots, hosted `LLM_API_KEY` smoke test, G1 Docker Compose Redis test, and public cloud deployment. See [docs/verification.md](docs/verification.md).
+> Verified status: Local PostgreSQL 18.3 migrations, seed, 39/39 unit tests, 9/9 Postgres integration tests (including security suite), contract checks, Playwright Glove Drawer checks (`360x740`, `390x844`, `1440x900`), Playwright DOM XSS check, `npm audit --audit-level=high` (`0` vulnerabilities), production builds, and the 50-client WebSocket benchmark (1,650 pairs, 0 missing, 0 duplicate, 0 out-of-order, p95 15 ms, max 57 ms) all pass. Pending: G1 Docker Compose Redis run, live HTTPS deployment, and live-URL bonus verification. See [docs/verification.md](docs/verification.md) and [docs/SECURITY.md](docs/SECURITY.md).
 
 ## Table of Contents
 
-1. [How to Run (Frontend and Backend)](#how-to-run-frontend-and-backend)
-2. [First-Time Setup](#first-time-setup)
-3. [Architecture and Stack](#architecture-and-stack)
-4. [Exact Contract Endpoints](#exact-contract-endpoints)
-5. [Environment Variables](#environment-variables)
-6. [Test Logins](#test-logins)
-7. [Verification Commands](#verification-commands)
-8. [Feature Status Matrix](#feature-status-matrix)
-9. [Key Design Decisions and Trade-offs](#key-design-decisions-and-trade-offs)
-10. [AI Assistance](#ai-assistance)
+1. [Live Screenshots (Desktop, Mobile, Light and Dark Mode)](#live-screenshots-desktop-mobile-light-and-dark-mode)
+2. [How to Run (Frontend and Backend)](#how-to-run-frontend-and-backend)
+3. [First-Time Setup](#first-time-setup)
+4. [Repository Folder Structure](#repository-folder-structure)
+5. [Frontend and Backend Breakdown](#frontend-and-backend-breakdown)
+6. [Architecture Diagram](#architecture-diagram)
+7. [Core Logic Behind the System](#core-logic-behind-the-system)
+8. [Exact Contract Endpoints](#exact-contract-endpoints)
+9. [Environment Variables](#environment-variables)
+10. [Test Logins](#test-logins)
+11. [Verification Commands](#verification-commands)
+12. [Feature Status Matrix](#feature-status-matrix)
+13. [Key Design Decisions and Trade-offs](#key-design-decisions-and-trade-offs)
+14. [Security and AI Assistance](#security-and-ai-assistance)
+
+## Live Screenshots (Desktop, Mobile, Light and Dark Mode)
+
+All screenshots below were captured from the real running production build using Playwright (Google Chrome) against PostgreSQL.
+
+### Desktop (1440x900)
+
+| Light Mode (Hero, Live Feed, Right Rail, Edge Gloves) | Dark Mode (Cobalt Hero, Electric Lime Accent, Edge Gloves) |
+| --- | --- |
+| ![Desktop Light Mode](docs/screenshots/desktop-1440-unchanged.png) | ![Desktop Dark Mode](docs/screenshots/desktop-1440-dark.png) |
+
+| Desktop Play Glove Drawer Open (Single-Mount, Zero Duplicate IDs) |
+| --- |
+| ![Desktop Play Drawer Open](docs/screenshots/desktop-1440-play-open.png) |
+
+### Mobile (360x740 and 390x844)
+
+| Mobile Light Mode (360x740) | Mobile Dark Mode (390x844) |
+| --- | --- |
+| ![Mobile 360x740 Light Mode](docs/screenshots/mobile-360x740-closed-light.png) | ![Mobile 390x844 Dark Mode](docs/screenshots/mobile-390x844-closed-dark.png) |
+
+| Play Drawer (Predict and Rankings) | Talk Drawer (Fan Chat) | Talk Drawer (Ask Match with Voice) |
+| --- | --- | --- |
+| ![Mobile Play Drawer Open](docs/screenshots/mobile-360x740-play-open.png) | ![Mobile Talk Drawer Chat](docs/screenshots/mobile-360x740-talk-chat.png) | ![Mobile Talk Drawer Ask](docs/screenshots/mobile-390x844-talk-ask.png) |
 
 ## How to Run (Frontend and Backend)
 
@@ -99,26 +127,245 @@ docker compose --profile scale up --build -d
 # Open http://localhost:8080
 ```
 
-## Architecture and Stack
+## Repository Folder Structure
 
-Monorepo managed with npm workspaces, TypeScript strict mode, and a single `package-lock.json`.
+```text
+krikbuzz-live/
+├── .github/
+│   ├── dependabot.yml                 # Weekly npm and GitHub Actions security updates
+│   └── workflows/
+│       ├── ci.yml                     # npm ci, Gitleaks, npm audit, typecheck, lint, tests, build
+│       └── codeql.yml                 # CodeQL static security analysis (JS/TS)
+├── client/                            # React 19 + Vite + Tailwind v4 frontend
+│   ├── index.html                     # Loads external /theme-init.js (strict CSP, zero inline JS)
+│   ├── public/
+│   │   ├── favicon.svg                # Original angled K mark
+│   │   ├── manifest.webmanifest       # PWA manifest
+│   │   ├── sw.js                      # Service worker (public shell cache + Web Push handler)
+│   │   └── theme-init.js              # Pre-paint theme loader (avoids refresh flash)
+│   └── src/
+│       ├── main.tsx                   # App entry, React Query, router, theme, auth providers
+│       ├── App.tsx                    # Top bar, routes (/, /matches, /matches/:id, /admin)
+│       ├── index.css                  # Light mode (ivory/burgundy) and Dark mode (navy/cobalt/lime) tokens
+│       ├── lib/
+│       │   ├── api.ts                 # Typed fetch wrapper and WebSocket URL builder
+│       │   ├── auth.tsx               # Bearer JWT context and login/signup modal triggers
+│       │   ├── theme.tsx              # Persistent Light/Dark theme switcher
+│       │   ├── liveReducer.ts         # Gap-buffering, deduping live-event state reducer
+│       │   ├── useMatchSocket.ts      # Native WebSocket hook with backoff reconnect and replay
+│       │   └── useMediaQuery.ts       # Responsive single-mount breakpoint hook
+│       ├── pages/
+│       │   ├── LiveMatchPage.tsx      # Root live match view + Glove Drawer orchestration
+│       │   ├── MatchesPage.tsx        # Live, Upcoming, and Completed simulated fixtures
+│       │   ├── AdminPage.tsx          # Role-gated diagnostics console and demo step control
+│       │   └── NotFoundPage.tsx       # 404 fallback page
+│       └── components/
+│           ├── MatchHero.tsx          # Live scoreboard, chase math, crease stats, 3D ball
+│           ├── Graphics.tsx           # BrandMark, ClubCrest, interactive draggable 3D CricketBallArt
+│           ├── GloveDrawers.tsx       # Vertically draggable 3D wicketkeeping glove overlay drawers
+│           ├── OverStrip.tsx          # Chronological ball chips (dots, 4s, 6s, W, Wd, Nb)
+│           ├── BatterRow.tsx          # Striker, non-striker, and bowler figure rows
+│           ├── CommentaryItem.tsx     # Grouped live commentary feed with jump-to-latest
+│           ├── ScorecardPanel.tsx     # Batting, bowling, extras, and fall-of-wickets tables
+│           ├── InsightsPanel.tsx      # Lazy-loaded Recharts worm/bar charts + table alternative
+│           ├── PredictionCard.tsx     # Next-over bucket picker (0-5, 6-10, 11+) and lock states
+│           ├── RankingsTable.tsx      # Cycle-scoped live leaderboard with podium
+│           ├── ChatPanel.tsx          # Moderated real-time chat with emoji and 5/10s quota
+│           ├── AskPanel.tsx           # Grounded Q&A with starter chips and Web Speech voice mic
+│           ├── InningsSummaryBanner.tsx # G2 three-highlight innings summary card
+│           ├── ConnectionBanner.tsx   # Live, catching-up, reconnecting, and offline banners
+│           ├── AuthSheet.tsx          # Accessible login/signup dialog
+│           └── ErrorBoundary.tsx      # React error boundary fallback
+├── server/                            # Express 5 + native ws + plain pg backend
+│   └── src/
+│       ├── index.ts                   # Server bootstrap, cache warm, scheduler, graceful shutdown
+│       ├── app.ts                     # Helmet CSP, CORS, Zod validation, REST routes, SPA static serve
+│       ├── config.ts                  # Zod env validation, production JWT entropy guard
+│       ├── db.ts                      # Single pg Pool (PG_SSL auto/true/false) + transaction helper
+│       ├── migrate.ts                 # Advisory-locked SQL migration runner
+│       ├── seed.ts                    # Advisory-locked idempotent seed (demo, 2 completed, 2 upcoming)
+│       ├── errors.ts                  # Unified JSON error mapping (400/401/403/404/409/413/422/429/503)
+│       ├── logger.ts                  # Pino structured logger with secret/body redaction
+│       ├── auth/service.ts            # Argon2id, HS256 JWT + token_version, dummy hash, IP+email limits
+│       ├── simulator/
+│       │   ├── generator.ts           # Weighted deterministic T20 delivery outcome generator
+│       │   ├── engine.ts              # Row-locked ball commit, prediction settlement, cycle rotation
+│       │   └── scheduler.ts           # Self-running background tick loop for match "demo"
+│       ├── matches/
+│       │   ├── snapshot.ts            # Builds consistent MatchSnapshotResponse from DB rows
+│       │   ├── history.ts             # Lossless gzip archive reader/compressor + paginated replay
+│       │   └── cache.ts               # Hot in-memory ball cache (active + last 5 completed games)
+│       ├── predictions/queries.ts     # Leaderboard and personal prediction queries
+│       ├── chat/
+│       │   ├── moderation.ts          # NFKC/zero-width sanitizer, local screen, hybrid LLM verdict
+│       │   └── service.ts             # Atomic 5 msg/10s quota (Redis Lua or Postgres advisory lock)
+│       ├── ai/
+│       │   ├── provider.ts            # Single OpenAI-compatible HTTP adapter with lane semaphores
+│       │   ├── commentary.ts          # Durable newest-first batched commentary worker + placeholder guard
+│       │   └── ask.ts                 # 14-tool allowlisted grounded Q&A engine
+│       ├── realtime/
+│       │   ├── hub.ts                 # Gap-free WS replay hub (2KB maxPayload, origin check, trustProxy)
+│       │   ├── redisBus.ts            # Optional Redis pub/sub adapter + Lua rolling rate limit
+│       │   └── push.ts                # Optional VAPID Web Push wicket notifier
+│       └── cli/                       # Standalone migrate and seed scripts
+├── shared/                            # Shared TypeScript package (@krikbuzz/shared)
+│   └── src/
+│       ├── schemas.ts                 # Strict Zod schemas, sanitizeUserText, WS/REST types
+│       ├── cricket.ts                 # Pure applyDelivery reducer, overs/CRR/RRR, summaries
+│       ├── predictions.ts             # Over locking rules and 10/3 point scoring
+│       ├── teams.ts                   # Six fictional Maharashtra T20 team rosters
+│       └── index.ts                   # Public workspace exports
+├── db/
+│   ├── docker-init/                   # Creates krikbuzz_test DB in Docker Postgres
+│   └── migrations/
+│       ├── 001_init.sql               # Core tables, constraints, indexes
+│       ├── 002_archive_and_ai_lanes.sql # ball_archives + commentary TTL + daily budget lanes
+│       └── 003_security_hardening.sql # users.token_version for immediate session revocation
+├── nginx/nginx.conf                   # Reverse proxy config for G1 two-instance mode
+├── scripts/
+│   ├── contract.mjs                   # Verifies all required evaluator REST routes and envelopes
+│   ├── loadtest.mjs                   # Real 50-client WebSocket fan-out and reconnect benchmark
+│   └── secret-scan.mjs                # Built-in pre-commit/CI secret pattern scanner
+├── tests/
+│   ├── unit/                          # 39 unit tests (cricket, predictions, AI, reducer, SSL, security)
+│   ├── integration/                   # 9 real PostgreSQL tests (auth, locks, replay, archives, security)
+│   └── e2e/                           # Playwright specs (Glove Drawers, desktop/mobile, DOM XSS)
+├── docs/
+│   ├── screenshots/                   # Real Playwright screenshots referenced by this README
+│   ├── SECURITY.md                    # Threat, mitigation, file/function, and test verification table
+│   ├── verification.md                # Measured test logs and load-test evidence
+│   ├── ai-usage.md                    # Dev-time vs runtime AI usage notes
+│   ├── walkthrough.md                 # Plain-language interview walkthrough guide
+│   └── PROGRESS.md                    # Milestone progress log
+├── ARCHITECTURE.md                    # Deep-dive system diagram, data model, and scale trade-offs
+├── Dockerfile                         # Multi-stage production container image
+├── docker-compose.yml                 # Default Postgres + optional G1 scale profile
+└── package.json                       # npm workspaces root scripts and lockfile
+```
 
-| Workspace / Folder | Stack and Responsibility |
-| --- | --- |
-| `shared/` | Zod event schemas, pure deterministic cricket reducer, prediction scoring and window math, team rosters |
-| `server/` | Express 5, native WebSocket (`ws`) on the same HTTP server, plain `pg` with parameterized SQL (no ORM), Argon2id (`@node-rs/argon2`), HS256 JWT (`jose`), Pino redacted logs, Helmet CSP, optional Redis (`ioredis`), optional Web Push (`web-push`) |
-| `client/` | React 19, Vite, React Router, Tailwind CSS v4, CSS custom properties (dark broadcast theme), Framer Motion, TanStack Query, local `@fontsource/inter` and `@fontsource/space-grotesk`, Lucide icons, lazy-loaded Recharts insights with text table alternative, service worker offline cache |
-| `db/migrations/` | Versioned SQL files (`001_init.sql`, `002_archive_and_ai_lanes.sql`) with row locks, unique constraints, and `ball_archives` |
-| `scripts/` | `contract.mjs`, `loadtest.mjs` (50-client WS benchmark and reconnect cohort), `secret-scan.mjs` |
-| `tests/` | Vitest unit tests, real PostgreSQL integration tests, Playwright E2E specs |
+## Frontend and Backend Breakdown
+
+### Frontend (`client/`)
+
+| Layer | Technology / File | What It Does |
+| --- | --- | --- |
+| UI Framework | React 19 + TypeScript + Vite | Fast SPA served from the same origin as the API and WebSocket |
+| Styling and Themes | Tailwind CSS v4 + CSS custom properties (`index.css`) | Light mode (warm cream/burgundy) and Dark mode (ink navy/cobalt/electric lime), locally bundled Inter and Space Grotesk fonts |
+| Motion and 3D | Framer Motion + CSS 3D / SVG (`Graphics.tsx`, `GloveDrawers.tsx`) | Pointer-draggable 3D leather cricket ball with spring return; vertically draggable 3D wicketkeeping glove drawers synced across both edges |
+| Realtime State | `useMatchSocket.ts` + `liveReducer.ts` | Single native WebSocket per tab, exponential backoff reconnect, gap buffering, commentary patch updates without remounting rows |
+| Data Fetching | TanStack Query + `api.ts` | Cached REST queries for matches, leaderboard, predictions, and admin diagnostics |
+| Charts | Lazy-loaded Recharts (`InsightsPanel.tsx`) | Worm chart, runs-per-over bars, partnerships, and accessible text/table alternatives |
+| Offline and PWA | `manifest.webmanifest` + `sw.js` | Caches static public app shell only (never authenticated API responses or tokens) |
+
+### Backend (`server/` and `shared/`)
+
+| Layer | Technology / File | What It Does |
+| --- | --- | --- |
+| HTTP and Security | Express 5 + Helmet + CORS + Zod | Strict CSP (`script-src 'self'`), same-origin CORS, 10KB JSON limit (`413`), strict Zod validation on params/queries/bodies |
+| Database | Plain `pg` + versioned `.sql` migrations (no ORM) | Parameterized SQL everywhere, row-locked transactions (`FOR UPDATE`), advisory locks for idempotent seed/migrations and chat rate limits |
+| Auth | `@node-rs/argon2` + `jose` HS256 JWT | DB-backed role and `token_version` lookup on every request, dummy Argon2id hash on unknown emails, IP+email login throttling |
+| Realtime Hub | Native `ws` (`realtime/hub.ts`) | 2KB inbound cap, Zod validation on client frames, Origin check when present, gap-free replay + live fan-out serialized once per room |
+| Simulator and AI | `simulator/`, `ai/`, `chat/` | Built-in T20 ball simulator (no third-party cricket API), template-first commit, durable batched commentary worker, reserved interactive LLM lane |
+| Optional Scale and Push | `redisBus.ts` + `push.ts` | G1 Redis pub/sub relay + Lua rolling rate limiter; optional VAPID Web Push wicket alerts |
+
+## Architecture Diagram
+
+```mermaid
+flowchart LR
+  subgraph Client["Browser (React 19 + Vite + Tailwind)"]
+    UI["MatchHero, Feed, Scorecard, Insights"]
+    GD["3D Glove Drawers (Play / Talk)"]
+    WSClient["useMatchSocket + liveReducer"]
+  end
+
+  subgraph Server["Node.js / Express 5 (Single Origin)"]
+    API["REST API + Helmet CSP + Zod"]
+    Hub["Native WebSocket Hub (/ws)"]
+    Sim["Simulator Scheduler (match: demo)"]
+    AI["AI Lanes: Commentary Batch | Reserved (Mod/Ask)"]
+  end
+
+  subgraph Data["Persistence and Optional Scale"]
+    PG["PostgreSQL (matches, balls, ball_archives, predictions, chat, users)"]
+    Cache["Hot MatchBallCache (active + 5 games)"]
+    Redis["Optional Redis Pub/Sub (G1 2-instance mode)"]
+    LLM["Hosted OpenAI-Compatible LLM (Groq / Gemini)"]
+  end
+
+  UI --> API
+  GD --> API
+  WSClient <-->|"JSON frames (seq replay + live)"| Hub
+  Sim -->|"FOR UPDATE tx"| PG
+  Sim --> Cache
+  Sim --> Hub
+  API <--> PG
+  Hub -->|"replay pages"| PG
+  Hub --> Cache
+  Hub <-->|"G1 relay"| Redis
+  AI -->|"newest-first, TTL, daily cap"| PG
+  AI --> LLM
+  AI -->|"patch event"| Hub
+```
+
+## Core Logic Behind the System
+
+### 1. Ball Counting and Simulator (Zero External Cricket API)
+
+We do not call any third-party cricket score API. Our own simulator commits one delivery roughly every `2.45s` (`SIMULATOR_INTERVAL_MS`) inside a single locked PostgreSQL transaction (`SELECT ... FROM matches WHERE id = $1 FOR UPDATE` in `server/src/simulator/engine.ts`). Four separate counters keep replay and cricket rules exact:
+
+| Field | Meaning | Counts Wides and No-Balls? |
+| --- | --- | --- |
+| `seq` | Global monotonic delivery cursor per match (`1, 2, 3...`), never resets across new games | Yes |
+| `deliveryInOver` | Physical delivery order within the current over (`1, 2, 3...`, can exceed `6`) | Yes |
+| `ball` / `ballInOver` | Legal balls completed in the current over (`0` to `6`) | No |
+| `legalBalls` / `overs` | Total legal balls in innings (max `120` in T20); formatted as `Math.floor(legalBalls / 6) + "." + (legalBalls % 6)` | No |
+
+Wides do not increment batter balls faced; no-balls set `freeHit = true` for the next legal ball (where only `run_out` is allowed); bowlers are never credited with `run_out`, `byes`, or `legbyes`. All rules live in the pure shared reducer `applyDelivery` in `shared/src/cricket.ts`.
+
+### 2. Gap-Free WebSocket Replay (Zero Missed or Duplicate Balls)
+
+When a client connects to `WS /ws?matchId=demo&since=<seq>`, `server/src/realtime/hub.ts` executes five strict steps:
+
+1. Attach inbound message validation immediately before any `await` (2KB `maxPayload`, Zod `WsClientMessageSchema`).
+2. Register the socket in `catching_up` mode with an in-memory buffer BEFORE reading high-water mark `H` from PostgreSQL (in Redis G1 mode, confirm pub/sub subscription before reading `H`).
+3. Stream persisted balls where `since < seq <= H` in ascending pages across both compressed `ball_archives` and live `balls`.
+4. Drain buffered live events in order, fetching any missing seq gap from PostgreSQL before sending.
+5. Flip `mode = 'live'` synchronously inside the empty-buffer check and emit `caught_up`.
+
+### 3. Transactional Prediction Locking and Scoring
+
+`POST /api/matches/:id/predictions` takes the exact same `FOR UPDATE` row lock on `matches` as the ball simulator (`server/src/app.ts` and `server/src/simulator/engine.ts`). Eligibility is checked against `computeNextPredictableOver(snapshot)` inside that lock, paired with a unique constraint on `(match_id, cycle_id, innings, over_num, user_id)`. Concurrent duplicate requests always resolve cleanly to one `201` and one `409`. Exact bucket hits score `10` points, adjacent buckets score `3`, and unstarted overs when an innings ends early are marked `void`.
+
+### 4. Fan Chat Rate Limit and Hybrid Moderation
+
+- Rolling limit of `5` messages in ANY `10s` window per fan across tabs/instances (Redis Lua sorted-set script in G1 mode, or Postgres `pg_advisory_xact_lock` otherwise).
+- `sanitizeUserText` applies NFKC normalization and strips zero-width, bidi override, and control characters before screening.
+- Severe abuse blocks immediately with `422`. Healthy LLM checks run in the reserved lane recognizing English, Hindi, and Hinglish banter. If the LLM is unavailable or budget-capped: severe abuse returns `422`, borderline wording returns retryable `503`, and clean banter is approved honestly with `moderation_source = 'local-fallback'`.
+
+### 5. Grounded AI Commentary and Ask the Match
+
+- Every committed delivery writes its deterministic `template` line and broadcasts immediately (never blocking the scoreboard on AI).
+- Every delivery also inserts a durable `commentary_jobs` row (even with zero viewers), processed newest-first in batches with capped exponential backoff and a TTL (`COMMENTARY_JOB_TTL_MS`). Stale or budget-capped jobs honestly stay labelled `"template"`.
+- Placeholder validation guards every LLM commentary line: the model only outputs approved placeholders (`{batter}`, `{score}`, etc.) with zero raw digits allowed, so it cannot hallucinate numbers.
+- Separate concurrency semaphores and daily budget columns (`LLM_COMMENTARY_DAILY_BUDGET` vs `LLM_RESERVED_DAILY_BUDGET` in PostgreSQL `llm_usage_daily`) ensure a commentary backlog can never starve Chat Moderation or Ask.
+- Ask uses 14 allowlisted server tools over stored match state (`server/src/ai/ask.ts`), pinned to `asOfSeq`, refusing predictions, weather, outside records, and prompt injection.
+
+### 6. Lossless History and Archive Storage
+
+Deliveries are never deleted. At 2.5s per ball (`34,560 balls/day`), 41 days (21 Dec 2026 to 31 Jan 2027) is `1,416,960` deliveries (~667 MB raw JSON at 494 B/ball, higher with Postgres heap and indexes). Completed cycles older than the active game plus `5` hot games are gzip-compressed into `ball_archives` (round-trip verified before compacting hot rows) and transparently read back by both `GET /api/matches/:id/balls?since=` (up to 5,000 per page with `hasMore` and `nextSince`) and WebSocket replay.
+
+### 7. Interactive UI Details
+
+- The 3D leather cricket ball supports pointer/touch dragging, tilt, seam rolling tied to drag distance, flick momentum, and damped spring return (`client/src/components/Graphics.tsx`).
+- The two 3D wicketkeeping glove drawers (`Play` and `Talk`) render on both desktop and mobile, drag vertically in sync (saved to `localStorage`), respect `ArrowUp`/`ArrowDown`, fade during scroll, play a catch animation on tap or live wickets, and reuse the existing Prediction, Rankings, Chat, and Ask components as single mounts (zero duplicate sockets or IDs).
 
 ## Exact Contract Endpoints
 
 | Method and Path | Auth | Purpose |
 | --- | --- | --- |
 | `GET /api/health` | Public | Returns `200 {"status":"ok"}` |
-| `POST /api/auth/signup` | Public | Creates `fan` account (ignores client-supplied `role`), returns `{token, user}` |
-| `POST /api/auth/login` | Public | Verifies Argon2id hash, returns `{token, user}` |
+| `POST /api/auth/signup` | Public | Creates `fan` account (strips client-supplied `role`), returns `{token, user}` |
+| `POST /api/auth/login` | Public | Verifies Argon2id hash (dummy hash on unknown email), returns `{token, user}` |
 | `GET /api/matches` | Public | Lists live `demo`, 2 simulated completed matches, and 2 upcoming fixtures |
 | `GET /api/matches/:id` | Public | Consistent match snapshot with `lastSeq`, `nextPredictableOver`, scorecard, and recent balls |
 | `GET /api/matches/:id/balls?since=<seq>` | Public | Ascending balls (up to 5,000 per response) with `hasMore` and `nextSince`; reads archive and live rows |
@@ -139,11 +386,11 @@ Copy `.env.example` to `.env` (never commit `.env`).
 | Group | Variables |
 | --- | --- |
 | Database | `DATABASE_URL`, `TEST_DATABASE_URL`, `PG_POOL_MAX`, `PG_SSL` (`auto` / `true` / `false`), `PG_SSL_REJECT_UNAUTHORIZED` |
-| Auth | `JWT_SECRET` (production requires a unique secret of at least 32 chars), `JWT_EXPIRES_IN` (`7d`) |
+| Auth | `JWT_SECRET` (production requires a random secret of at least 32 bytes), `JWT_EXPIRES_IN` (`7d`) |
 | Seed accounts | `SEED_FAN_EMAIL`, `SEED_FAN_PASSWORD`, `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD` |
 | Simulator and archives | `SIMULATOR_ENABLED` (`true`), `SIMULATOR_INTERVAL_MS` (`2450`), `ARCHIVE_KEEP_HOT_GAMES` (`5`), `BALLS_PAGE_MAX` (`5000`) |
-| Hosted LLM | `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL`, `LLM_DAILY_BUDGET` (`450`), `LLM_COMMENTARY_DAILY_BUDGET` (`300`), `LLM_RESERVED_DAILY_BUDGET` (`150`), `LLM_TIMEOUT_MS`, `LLM_BATCH_MAX`, `LLM_BATCH_WAIT_MS`, `COMMENTARY_JOB_TTL_MS` (`180000`) |
-| Optional | `REDIS_URL`, `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` |
+| Hosted LLM | `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL`, `LLM_DAILY_BUDGET`, `LLM_COMMENTARY_DAILY_BUDGET`, `LLM_RESERVED_DAILY_BUDGET`, `ASK_USER_DAILY_LIMIT`, `MODERATION_USER_DAILY_LIMIT`, `LLM_TIMEOUT_MS`, `LLM_BATCH_MAX`, `LLM_BATCH_WAIT_MS`, `COMMENTARY_JOB_TTL_MS` |
+| Optional | `REDIS_URL`, `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`, `TRUST_PROXY` |
 
 ## Test Logins
 
@@ -158,10 +405,11 @@ To register a fresh fan account, open Sign in and choose Create a free fan accou
 
 ## Verification Commands
 
-### Static Checks, Unit Tests, and Build
+### Static Checks, Unit Tests, Audit, and Build
 
 ```powershell
 npm run secret-scan
+npm audit --audit-level=high
 npm run typecheck
 npm run lint
 npm test
@@ -169,47 +417,49 @@ npm run build
 npm run verify
 ```
 
-### Live PostgreSQL Integration Tests
+### Live PostgreSQL Integration Tests (Serialized)
 
 ```powershell
 npm run test:integration
 ```
 
-### Contract and 50-Client WebSocket Load Tests
+### Contract, Playwright E2E, and 50-Client WebSocket Load Tests
 
 ```powershell
 $base = "http://127.0.0.1:3000"   # replace with https://YOUR-DEPLOYED-HOST after deploy
 npm run contract -- --url $base
 npm run loadtest -- --url $base --clients 50 --seconds 80
 npm run loadtest -- --url $base --clients 50 --seconds 35 --reconnect 10
+$env:PW_CHANNEL = "chrome"; $env:BASE_URL = $base; npx playwright test tests/e2e/glove-drawers.spec.ts tests/e2e/security-xss.spec.ts --project=desktop-1440
 ```
 
 ## Feature Status Matrix
 
 | Area | Implemented | Verified Locally | Verified Live | Notes |
 | --- | --- | --- | --- | --- |
-| M1 Auth and Roles | Yes | Yes | No | Integration and contract tests pass on PostgreSQL 18.3 |
-| M2 Cricket Engine, Archives, and Demo | Yes | Yes | No | 7/7 unit tests, live `demo` ticking at 2,467 ms max gap |
+| M1 Auth, Roles, and `token_version` | Yes | Yes | No | Integration, timing dummy-hash, and security tests pass |
+| M2 Cricket Engine, Archives, and Demo | Yes | Yes | No | Unit tests plus live `demo` ticking at 2,467 ms max gap |
 | M3 Realtime WS and Replay | Yes | Yes | No | 50-client 1,650 pairs (0 missing/dup/OOO, max 57 ms) and 10-client reconnect pass |
-| M4 Predictions and Rankings | Yes | Yes | No | 17/17 unit tests and concurrent `[201, 409]` Postgres test pass |
-| M5 Moderated Fan Chat | Yes | Yes | No | Unit precheck plus Postgres `422` and rolling `429` pass; LLM smoke pending |
-| M6 Grounded AI and Ask | Yes | Partial | No | Guard, Ask, and contract tests pass; live `LLM_API_KEY` smoke pending |
-| M7 Broadcast UI and `/matches` | Yes | Build verified | No | Framer Motion and chart table built; Playwright screenshots pending |
+| M4 Predictions and Rankings | Yes | Yes | No | 17/17 unit tests, concurrent `[201, 409]`, and locked-over `409` pass |
+| M5 Moderated Fan Chat | Yes | Yes | No | NFKC/zero-width strip, Postgres `422` and rolling `429` pass |
+| M6 Grounded AI and Ask | Yes | Yes | No | Groq smoke tests verified; 125 balls upgraded to `ai_complete` under `50/50` commentary cap |
+| M7 Broadcast UI, Ball Physics, Glove Drawers | Yes | Yes | No | Verified in Playwright Chrome at `360x740`, `390x844`, and `1440x900` |
+| Security Hardening Pass | Yes | Yes | No | Strict CSP (`script-src 'self'`), 10KB/2KB caps, `0` npm audit vulns, DOM XSS test pass |
 | G1 Two-Node Redis Scale | Yes | Typecheck/build only | No | Needs Docker Desktop for `--profile scale` run |
 | G2 Innings Summaries | Yes | Yes | No | Unit test verifies 3 evidence-backed highlights |
-| Bonus: Offline PWA | Yes | Build verified | No | Verify offline reload after Tier 1 and 2 live checks |
-| Bonus: Wicket Web Push | Yes | Build verified | No | Needs VAPID keys and HTTPS browser check |
-| Bonus: Voice Ask | Yes | Build verified | No | Feature-detected Web Speech API (Chromium) |
+| Bonus: Offline PWA | Partial | Build verified | No | Shell cache built; PNG 192/512 icons and update banner pending |
+| Bonus: Wicket Web Push | Partial | Build verified | No | Backend notifier + SW handler built; VAPID keys and bell UI pending |
+| Bonus: Voice Ask | Partial | Build verified | No | `en-IN` Web Speech mic built; `hi-IN`/`mr-IN` picker and TTS pending |
 
 ## Key Design Decisions and Trade-offs
 
-- Plain `pg` instead of Prisma: Every transaction lock (`SELECT id FROM matches WHERE id = $1 FOR UPDATE`) and unique constraint is directly visible and explainable in the walkthrough.
-- Single 7-day Bearer JWT (`localStorage`): Simplifies auth and refresh persistence; mitigated with strict Helmet CSP, plain-text React rendering (no `dangerouslySetInnerHTML`), and server-side role lookups. Trade-offs are documented in [ARCHITECTURE.md](ARCHITECTURE.md).
-- Durable AI commentary (including zero viewers): Every committed ball creates a durable `commentary_jobs` row processed newest-first with batching, capped exponential backoff, and a TTL (`COMMENTARY_JOB_TTL_MS`). Stale or budget-capped jobs stay honestly labelled `commentarySource: "template"`. Moderation, Ask, and summaries use a separate reserved concurrency and daily-budget lane so commentary backlog can never starve them.
-- Moderation outage fallback: Clear abuse always returns `422`; clean cricket banter passes with `moderation_source = 'local-fallback'`; borderline words fail safe with retryable `503`.
-- Zero-deletion history and lossless archiving: Deliveries are never deleted. At 2.5s per ball (`34,560 balls/day`), 41 days (21 Dec 2026 to 31 Jan 2027) is `1,416,960` deliveries (~667 MB raw JSON at 494 B/ball, higher with Postgres heap and indexes). Completed cycles older than the active plus 5 hot games are gzip-compressed into `ball_archives` (round-trip verified before compacting hot rows) and transparently decompressed by `GET /api/matches/:id/balls?since=` (up to 5,000 per page with `hasMore` and `nextSince`) and WebSocket replay. An in-memory `MatchBallCache` keeps the active plus last 5 games hot.
-- Restricted evaluator admin: Never publish real admin credentials. Only a disposable fan login and a restricted evaluator admin login are listed here; on `demo`, the server permits only `action: "step"` (rate-limited and audited). Pause and restart work only on private sandbox matches.
+- Plain `pg` instead of Prisma: Every transaction lock (`FOR UPDATE`), advisory lock (`pg_advisory_xact_lock`), and unique constraint is directly visible and easy to explain during the walkthrough.
+- Single 7-day Bearer JWT (`localStorage`): Simplifies auth persistence; mitigated with `token_version` revocation, DB-backed roles, strict Helmet CSP (`script-src 'self'`), and plain-text React rendering. Trade-offs are documented in [ARCHITECTURE.md](ARCHITECTURE.md).
+- Restricted evaluator admin: Real admin setup stays local; on `demo`, the evaluator admin can run only `action: "step"` (rate-limited and audited).
+- Single-mount UI components across Glove Drawers: Prediction, Rankings, Chat, and Ask mount once at any viewport width so WebSocket listeners, drafts, quotas, and DOM IDs never duplicate.
 
-## AI Assistance
+## Security and AI Assistance
 
-See [docs/ai-usage.md](docs/ai-usage.md) for the exact distinction between development-time AI assistance and in-product hosted LLM calls.
+- Security threat table, mitigations, and test mapping: [docs/SECURITY.md](docs/SECURITY.md)
+- Development-time vs runtime hosted LLM usage notes: [docs/ai-usage.md](docs/ai-usage.md)
+- Deep-dive architecture and scale bottlenecks at 100,000 fans: [ARCHITECTURE.md](ARCHITECTURE.md)
