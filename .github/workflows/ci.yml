@@ -30,7 +30,7 @@ jobs:
       JWT_SECRET: ci-only-secret-that-is-longer-than-32-characters
       SIMULATOR_ENABLED: 'false'
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - uses: actions/setup-node@v4
