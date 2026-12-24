@@ -138,6 +138,7 @@ export function createApp(deps: AppDependencies): Express {
   const askThrottle = createAuthThrottle(30, 60_000, { maxIpAttempts: 150 });
   const adminStepThrottle = createAuthThrottle(10, 60_000, { maxIpAttempts: 30 });
   const pushTestThrottle = createAuthThrottle(5, 60_000, { maxIpAttempts: 20 });
+  const chatClearThrottle = createAuthThrottle(5, 60_000, { maxIpAttempts: 20 });
   const askDailyQuota = createDailyQuotaTracker(cfg.ASK_USER_DAILY_LIMIT);
   const modDailyQuota = createDailyQuotaTracker(cfg.MODERATION_USER_DAILY_LIMIT);
 
@@ -596,6 +597,34 @@ export function createApp(deps: AppDependencies): Express {
       next(err);
     }
   });
+
+  // Admin-only full chat room wipe (never touches ball history); audited & broadcast live.
+  app.delete(
+    '/api/matches/:id/chat',
+    chatClearThrottle,
+    requireAuth,
+    requireAdmin,
+    async (req, res, next) => {
+      try {
+        const { id: matchId } = MatchIdParamSchema.parse(req.params);
+        const exists = await pool.query('SELECT id FROM matches WHERE id = $1', [matchId]);
+        if (exists.rows.length === 0) {
+          throw new AppError(404, 'MATCH_NOT_FOUND', `Match "${matchId}" was not found.`);
+        }
+        const del = await pool.query('DELETE FROM chat_messages WHERE match_id = $1', [matchId]);
+        const deleted = del.rowCount ?? 0;
+        await pool.query(
+          'INSERT INTO admin_audit_logs (user_id, match_id, action, result_seq) VALUES ($1, $2, $3, $4)',
+          [req.user!.id, matchId, 'chat_clear', deleted],
+        );
+        const clearedAt = new Date().toISOString();
+        hub.publish(matchId, { type: 'chat_cleared', matchId, clearedAt });
+        res.status(200).json({ cleared: true, deleted, clearedAt });
+      } catch (err) {
+        next(err);
+      }
+    },
+  );
 
   app.post('/api/matches/:id/ask', askThrottle, optionalAuth, async (req, res, next) => {
     try {

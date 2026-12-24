@@ -144,6 +144,12 @@ export const ChatWsEventSchema = z.object({
   message: ChatMessageSchema,
 });
 
+export const ChatClearedWsEventSchema = z.object({
+  type: z.literal('chat_cleared'),
+  matchId: z.string(),
+  clearedAt: z.string(),
+});
+
 export const LeaderboardWsEventSchema = z.object({
   type: z.literal('leaderboard'),
   matchId: z.string(),
@@ -200,6 +206,7 @@ export const WsEventSchema = z.discriminatedUnion('type', [
   BallEventSchema,
   CommentaryPatchEventSchema,
   ChatWsEventSchema,
+  ChatClearedWsEventSchema,
   LeaderboardWsEventSchema,
   PredictionStateWsEventSchema,
   InningsSummaryWsEventSchema,

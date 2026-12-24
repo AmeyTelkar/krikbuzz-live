@@ -46,6 +46,7 @@ export function useMatchSocket(matchId: string): {
   const lastSeqRef = useRef(0);
   const lastInningsRef = useRef<number | null>(null);
   const lastCycleRef = useRef<number | null>(null);
+  const lastBowlerRef = useRef<string | null>(null);
   const wsRef = useRef<WebSocket | null>(null);
   const reconnectTimerRef = useRef<number | null>(null);
   const retryAttemptRef = useRef(0);
@@ -57,7 +58,25 @@ export function useMatchSocket(matchId: string): {
     lastSeqRef.current = Math.max(lastSeqRef.current, state.lastAppliedSeq);
     lastInningsRef.current = state.snapshot?.innings ?? null;
     lastCycleRef.current = state.snapshot?.cycleId ?? null;
-  }, [state.lastAppliedSeq, state.snapshot?.innings, state.snapshot?.cycleId]);
+    lastBowlerRef.current = state.snapshot?.currentBowler?.name ?? null;
+  }, [state.lastAppliedSeq, state.snapshot?.innings, state.snapshot?.cycleId, state.snapshot?.currentBowler?.name]);
+
+  const refreshMatchOnly = useCallback(async () => {
+    try {
+      const snap = await apiRequest<MatchSnapshotResponse>(
+        `/api/matches/${encodeURIComponent(matchId)}`,
+      );
+      if (!mountedRef.current) return;
+      lastSeqRef.current = Math.max(lastSeqRef.current, snap.lastSeq);
+      lastInningsRef.current = snap.innings;
+      lastCycleRef.current = snap.cycleId;
+      lastBowlerRef.current = snap.currentBowler?.name ?? null;
+      saveOfflinePublicSnapshot(matchId, snap);
+      dispatch({ type: 'INIT_SNAPSHOT', snapshot: snap });
+    } catch {
+      // silent; full reconnect/refresh handles errors
+    }
+  }, [matchId]);
 
   const refreshSnapshot = useCallback(async (): Promise<number | null> => {
     try {
@@ -190,6 +209,13 @@ export function useMatchSocket(matchId: string): {
             const crossedBoundary =
               (lastCycleRef.current !== null && parsed.cycleId !== lastCycleRef.current) ||
               (lastInningsRef.current !== null && parsed.innings !== lastInningsRef.current);
+            const bowlerChanged =
+              lastBowlerRef.current !== null && parsed.bowler !== lastBowlerRef.current;
+            const needsMatchSync =
+              crossedBoundary ||
+              bowlerChanged ||
+              (!catchingUpRef.current &&
+                (parsed.wicket !== null || (parsed.legal && parsed.ballInOver === 6)));
             if (lastSeqRef.current > 0 && parsed.seq > lastSeqRef.current + 1) {
               dispatch({ type: 'APPLY_BALL', ball: parsed, isCatchUp: catchingUpRef.current });
               void repairGap();
@@ -197,9 +223,12 @@ export function useMatchSocket(matchId: string): {
               lastSeqRef.current = Math.max(lastSeqRef.current, parsed.seq);
               lastInningsRef.current = parsed.innings;
               lastCycleRef.current = parsed.cycleId;
+              lastBowlerRef.current = parsed.bowler;
               dispatch({ type: 'APPLY_BALL', ball: parsed, isCatchUp: catchingUpRef.current });
             }
-            if (crossedBoundary) {
+            if (needsMatchSync && !catchingUpRef.current) {
+              void refreshMatchOnly();
+            } else if (crossedBoundary) {
               void refreshSnapshot();
             }
             break;
@@ -221,6 +250,9 @@ export function useMatchSocket(matchId: string): {
             break;
           case 'chat':
             dispatch({ type: 'ADD_CHAT', message: parsed.message });
+            break;
+          case 'chat_cleared':
+            dispatch({ type: 'CLEAR_CHAT' });
             break;
           case 'leaderboard':
             dispatch({ type: 'SET_LEADERBOARD', leaderboard: parsed.leaderboard });
@@ -295,7 +327,7 @@ export function useMatchSocket(matchId: string): {
       window.removeEventListener('offline', handleOffline);
       closeActiveSocket();
     };
-  }, [matchId, refreshSnapshot, repairGap]);
+  }, [matchId, refreshSnapshot, refreshMatchOnly, repairGap]);
 
   return { state, refreshSnapshot, loadOlderBalls, addOptimisticApprovedChat };
 }

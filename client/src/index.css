@@ -39,6 +39,7 @@
   --shadow-soft: 0 14px 36px rgba(73, 8, 38, 0.13), 0 2px 8px rgba(42, 6, 22, 0.05);
   --shadow-hover: 0 22px 48px rgba(143, 22, 72, 0.22), 0 6px 14px rgba(42, 6, 22, 0.08);
   --header-bg: rgba(255, 248, 242, 0.78);
+  --popover-bg: #fffdfb;
   --card-sheen: rgba(255, 255, 255, 0.8);
   --card-top-line: rgba(255, 255, 255, 0.96);
   --glove-leather-hi: #fff8f2;
@@ -562,6 +563,7 @@ textarea:focus-visible {
 html[data-theme='dark'] {
   color-scheme: dark;
   background-color: transparent;
+  --popover-bg: #0d1833;
 }
 
 [data-theme='dark'] body {

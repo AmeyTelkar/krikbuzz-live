@@ -343,4 +343,50 @@ describe('Security hardening integration tests', () => {
     );
     expect(audit.rows[0]?.action).toBe('push_test');
   });
+
+  it('protects DELETE /api/matches/:id/chat as admin-only and audited without deleting balls', async () => {
+    if (!dbAvailable) return;
+    const api = request(server);
+    const ballsBefore = await pool.query<{ cnt: string }>('SELECT COUNT(*)::text AS cnt FROM balls');
+
+    const fanLogin = await api.post('/api/auth/login').send({
+      email: process.env.SEED_FAN_EMAIL ?? 'fan@krikbuzz.demo',
+      password: process.env.SEED_FAN_PASSWORD ?? 'ChangeMeFan!2026',
+    });
+    const fanToken = fanLogin.body.token as string;
+    await api
+      .post('/api/matches/demo/chat')
+      .set('Authorization', `Bearer ${fanToken}`)
+      .send({ text: 'Nice boundary!' });
+
+    const unauth = await api.delete('/api/matches/demo/chat');
+    expect(unauth.status).toBe(401);
+
+    const fanClear = await api
+      .delete('/api/matches/demo/chat')
+      .set('Authorization', `Bearer ${fanToken}`);
+    expect(fanClear.status).toBe(403);
+
+    const adminLogin = await api.post('/api/auth/login').send({
+      email: process.env.SEED_ADMIN_EMAIL ?? 'admin@krikbuzz.demo',
+      password: process.env.SEED_ADMIN_PASSWORD ?? 'ChangeMeAdmin!2026',
+    });
+    const adminClear = await api
+      .delete('/api/matches/demo/chat')
+      .set('Authorization', `Bearer ${adminLogin.body.token}`);
+    expect(adminClear.status).toBe(200);
+    expect(adminClear.body.cleared).toBe(true);
+    expect(adminClear.body.deleted).toBeGreaterThanOrEqual(1);
+
+    const listAfter = await api.get('/api/matches/demo/chat');
+    expect(listAfter.body.messages).toEqual([]);
+
+    const audit = await pool.query<{ action: string }>(
+      "SELECT action FROM admin_audit_logs WHERE action = 'chat_clear' ORDER BY id DESC LIMIT 1",
+    );
+    expect(audit.rows[0]?.action).toBe('chat_clear');
+
+    const ballsAfter = await pool.query<{ cnt: string }>('SELECT COUNT(*)::text AS cnt FROM balls');
+    expect(Number(ballsAfter.rows[0]?.cnt)).toBeGreaterThanOrEqual(Number(ballsBefore.rows[0]?.cnt));
+  });
 });

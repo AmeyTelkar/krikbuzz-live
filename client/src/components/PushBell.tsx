@@ -262,7 +262,7 @@ export function PushBell({ matchId = 'demo' }: { matchId?: string }) {
         <div
           role="dialog"
           aria-label="Wicket push notifications"
-          className="absolute right-0 top-11 z-50 w-[min(90vw,280px)] rounded-2xl border border-[var(--border-strong)] bg-[var(--header-bg)] p-3.5 shadow-2xl backdrop-blur-xl space-y-2.5 text-xs"
+          className="absolute right-0 top-11 z-50 w-[min(90vw,280px)] rounded-2xl border border-[var(--border-strong)] bg-[var(--popover-bg)] p-3.5 shadow-2xl space-y-2.5 text-xs"
         >
           <div className="flex items-start justify-between gap-2">
             <div>

@@ -40,6 +40,7 @@ export type LiveAction =
   | { type: 'PATCH_COMMENTARY'; ballSeq: number; commentary: string; source: 'template' | 'ai' }
   | { type: 'SET_CHAT'; messages: ChatMessage[] }
   | { type: 'ADD_CHAT'; message: ChatMessage }
+  | { type: 'CLEAR_CHAT' }
   | { type: 'SET_LEADERBOARD'; leaderboard: LeaderboardRow[] }
   | {
       type: 'SET_PREDICTION_STATE';
@@ -150,7 +151,20 @@ function updateSnapshotWithBall(snap: MatchSnapshotResponse | null, ball: BallEv
     // Clear stale crease players immediately across innings/cycle changes until fresh snapshot arrives
     striker: isNewInnings ? null : snap.striker,
     nonStriker: isNewInnings ? null : snap.nonStriker,
-    currentBowler: isNewInnings ? null : snap.currentBowler,
+    // Keep bowler name in sync with the actual delivery bowler immediately while refresh fetches exact figures
+    currentBowler: isNewInnings
+      ? null
+      : snap.currentBowler && snap.currentBowler.name === ball.bowler
+        ? snap.currentBowler
+        : {
+            name: ball.bowler,
+            legalBalls: ball.legal ? 1 : 0,
+            overs: ball.legal ? '0.1' : '0.0',
+            maidens: 0,
+            runs: ball.extras.type === 'bye' || ball.extras.type === 'legbye' ? 0 : ball.runs,
+            wickets: ball.wicket && ball.wicket.kind !== 'run_out' ? 1 : 0,
+            economy: 0,
+          },
     // Clear stale previous-game summary & result metadata immediately when a new cycle starts
     innings1Summary: isNewCycle ? null : snap.innings1Summary,
     resultSummary: isNewCycle ? null : snap.resultSummary,
@@ -290,6 +304,9 @@ export function liveMatchReducer(state: LiveMatchState, action: LiveAction): Liv
       if (exists) return state;
       return { ...state, chatMessages: [...state.chatMessages, action.message].slice(-120) };
     }
+
+    case 'CLEAR_CHAT':
+      return { ...state, chatMessages: [] };
 
     case 'SET_LEADERBOARD':
       return { ...state, leaderboard: action.leaderboard };
