@@ -44,6 +44,8 @@ export function useMatchSocket(matchId: string): {
 } {
   const [state, dispatch] = useReducer(liveMatchReducer, matchId, createInitialLiveState);
   const lastSeqRef = useRef(0);
+  const lastInningsRef = useRef<number | null>(null);
+  const lastCycleRef = useRef<number | null>(null);
   const wsRef = useRef<WebSocket | null>(null);
   const reconnectTimerRef = useRef<number | null>(null);
   const retryAttemptRef = useRef(0);
@@ -53,7 +55,9 @@ export function useMatchSocket(matchId: string): {
 
   useEffect(() => {
     lastSeqRef.current = state.lastAppliedSeq;
-  }, [state.lastAppliedSeq]);
+    lastInningsRef.current = state.snapshot?.innings ?? null;
+    lastCycleRef.current = state.snapshot?.cycleId ?? null;
+  }, [state.lastAppliedSeq, state.snapshot?.innings, state.snapshot?.cycleId]);
 
   const refreshSnapshot = useCallback(async () => {
     try {
@@ -156,14 +160,21 @@ export function useMatchSocket(matchId: string): {
         }
 
         switch (parsed.type) {
-          case 'ball':
+          case 'ball': {
+            const crossedBoundary =
+              (lastCycleRef.current !== null && parsed.cycleId !== lastCycleRef.current) ||
+              (lastInningsRef.current !== null && parsed.innings !== lastInningsRef.current);
             if (lastSeqRef.current > 0 && parsed.seq > lastSeqRef.current + 1) {
               dispatch({ type: 'APPLY_BALL', ball: parsed, isCatchUp: catchingUpRef.current });
               void repairGap();
             } else {
               dispatch({ type: 'APPLY_BALL', ball: parsed, isCatchUp: catchingUpRef.current });
             }
+            if (crossedBoundary) {
+              void refreshSnapshot();
+            }
             break;
+          }
           case 'caught_up':
             catchingUpRef.current = false;
             retryAttemptRef.current = 0;

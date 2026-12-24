@@ -54,10 +54,12 @@ export function ConnectionBanner({
   state,
   isOfflineCached,
   cachedAt,
+  lastSeq,
 }: {
   state: ConnectionState;
   isOfflineCached: boolean;
   cachedAt: string | null;
+  lastSeq?: number;
 }) {
   if (state === 'live' && !isOfflineCached) return null;
   if (state === 'connecting') return null;
@@ -71,9 +73,10 @@ export function ConnectionBanner({
         <>
           <Database className="h-4 w-4 text-[var(--extra)]" aria-hidden="true" />
           <span>
-            Showing last verified public scorecard
-            {cachedAt ? ` from ${new Date(cachedAt).toLocaleTimeString()}` : ''}. Live updates and
-            writes resume when back online.
+            Offline
+            {lastSeq && lastSeq > 0 ? ` · last updated at seq ${lastSeq}` : ''}
+            {cachedAt ? ` (${new Date(cachedAt).toLocaleTimeString()})` : ''}. Showing public
+            scorecard — live updates and writes resume when back online.
           </span>
         </>
       ) : state === 'catching_up' ? (

@@ -6,55 +6,39 @@ Follow this timed route using exact filenames and functions in this repository.
 
 1. **0–2 min — Product flow (`client/src/App.tsx`, `client/src/pages/LiveMatchPage.tsx`, `client/src/pages/MatchesPage.tsx`)**
    - Root `/` opens straight onto live `demo` without login; `/matches` shows `demo`, 2 simulator-generated completed games, and 2 upcoming fixtures.
-   - Desktop renders a 2/3 match column + 1/3 Prediction/Rankings/Chat/Ask rail; mobile uses a safe-area bottom bar.
-2. **2–6 min — Cricket reducer & persistence (`shared/src/cricket.ts`, `server/src/simulator/engine.ts`, `db/migrations/001_init.sql`)**
+   - Desktop renders a 2/3 match column + 1/3 Prediction/Rankings/Chat/Ask rail; mobile (`<= 767px`) puts Play (Predict + Rankings) and Talk (Chat + Voice Ask) inside single-mount draggable 3D wicketkeeping Glove Drawers, keeping the scoreboard uncluttered.
+2. **2–6 min — Cricket reducer & persistence (`shared/src/cricket.ts`, `server/src/simulator/engine.ts`, `db/migrations/001_init.sql`–`003_security_hardening.sql`)**
    - `applyDelivery()` is pure and deterministic: wides/no-balls don't advance `legalBalls`, wides don't add batter balls faced, free hits only allow `run_out`, byes/legbyes/run-outs don't charge/credit the bowler, odd physical runs swap strike plus end-of-over swap.
-   - `commitNextDelivery()` wraps everything in `SELECT * FROM matches WHERE id = $1 FOR UPDATE` so `seq = last_seq + 1` is strictly monotonic across innings, cycles, restarts, and G1 nodes. Never holds the lock during LLM/WS calls.
+   - `commitNextDelivery()` wraps everything in `SELECT * FROM matches WHERE id = $1 FOR UPDATE` so `seq = last_seq + 1` is strictly monotonic across innings, cycles, restarts, archiving, and G1 nodes. Never holds the lock during LLM/WS/push calls.
 3. **6–10 min — Realtime replay & latency (`server/src/realtime/hub.ts`, `client/src/lib/liveReducer.ts`, `client/src/lib/useMatchSocket.ts`)**
-   - `handleConnection()` registers the socket in `catching_up` mode with `buffer=[]` **before** reading high-water mark `H` (and confirms Redis subscribe first in G1 mode).
-   - `replayRange()` streams `since < seq <= H` in bounded pages with backpressure; `drainBufferAndGoLive()` drains queued balls, fills any gap from Postgres, and flips `mode = 'live'` synchronously with `caught_up`.
-   - Client `liveMatchReducer()` applies only `seq === lastAppliedSeq + 1`, buffers gaps, fetches `/api/matches/demo/balls?since=<cursor>`, ignores duplicates, and suppresses score flashes on catch-up.
+   - `handleConnection()` attaches the synchronous Zod `ws.on('message')` validator (`maxPayload: 2048`), registers the socket in `catching_up` mode with `buffer=[]` **before** reading high-water mark `H` (and confirms Redis subscribe first in G1 mode).
+   - `replayRange()` streams `since < seq <= H` in bounded pages with backpressure across `ball_archives` + hot `balls`; `drainBufferAndGoLive()` drains queued balls, fills any gap from Postgres, and flips `mode = 'live'` synchronously with `caught_up`.
+   - Client `liveMatchReducer()` applies only `seq === lastAppliedSeq + 1`, buffers gaps, fetches `/api/matches/demo/balls?since=<cursor>`, clears stale crease batters/bowler on innings transitions (while `useMatchSocket.ts` triggers `refreshSnapshot()`), ignores duplicates, and suppresses flashes during catch-up.
 4. **10–13 min — Predictions & rankings (`shared/src/predictions.ts`, `server/src/app.ts` `/predictions`, `server/src/simulator/engine.ts`)**
    - `computeNextPredictableOver()` uses 1-based over indexing; even a wide before legal ball 1 locks that over immediately.
    - Eligibility check + insert run under the exact same `matches FOR UPDATE` lock as the simulator, plus `UNIQUE (match_id, cycle_id, innings, over_num, user_id)`.
    - `settleOverPredictions()` awards 10 (exact), 3 (adjacent), or 0 inside the ball commit transaction; unstarted overs on shortened innings are voided.
-5. **13–16 min — AI guardrails & chat moderation (`server/src/ai/commentary.ts`, `server/src/ai/ask.ts`, `server/src/chat/moderation.ts`, `server/src/chat/service.ts`)**
+5. **13–16 min — AI guardrails, security & chat moderation (`server/src/ai/commentary.ts`, `server/src/ai/ask.ts`, `server/src/chat/moderation.ts`, `docs/SECURITY.md`)**
+   - Durable `commentary_jobs` are created for every ball (including zero viewers), processed newest-first in batches with TTL (`expired_template`) and a separate `LLM_COMMENTARY_DAILY_BUDGET` lane so commentary never starves moderation, Ask, or summaries. Set `LLM_DAILY_BUDGET=0` for zero external AI calls in test environments.
    - `validateAndRenderTemplate()` enforces exact `eventType`, approved placeholders only, zero raw digits, and server-side rendering.
-   - `answerMatchQuestion()` pins `matchId`, `cycleId`, `asOfSeq`, picks one of 14 allowlisted tools, and renders numbers deterministically from stored state.
-   - `consumeChatQuota()` enforces 5 msgs in ANY 10s via Postgres `pg_advisory_xact_lock` (or Redis Lua ZSET). `moderateChatMessage()` blocks severe abuse with `422` (never persisted/broadcast).
-6. **16–18 min — Measured tests (`tests/unit/`, `tests/integration/api.test.ts`, `scripts/contract.mjs`, `scripts/loadtest.mjs`)**
-   - Walk through the 31 passing unit tests and explain why `loadtest.mjs` probes `/api/time` clock offset and checks the persisted range so a ball missed by all 50 clients cannot escape detection.
+   - `answerMatchQuestion()` sanitizes input (NFKC + strips zero-width/bidi/control chars), pins `cycleId` and `asOfSeq`, chooses from 14 allowlisted tools, and renders numbers deterministically from stored state.
+   - `consumeChatQuota()` enforces 5 msgs in ANY 10s via Postgres `pg_advisory_xact_lock` (or Redis Lua ZSET). `moderateChatMessage()` blocks severe abuse with `422` (never persisted/broadcast); clean banter degrades to `local-fallback` on outage while ambiguous text returns retryable `503`.
+6. **16–18 min — Bonuses & measured tests (`client/public/sw.js`, `client/src/components/AskPanel.tsx`, `client/src/components/PushBell.tsx`, `tests/`)**
+   - Offline PWA: `krikbuzz-shell-v3` precaches `192`/`512`/`maskable` PNG icons, `manifest.webmanifest` shortcuts (`/?open=play`, `/?open=talk`), and `/index.html`'s hashed `/assets/*` bundles (matched via `url.pathname` with `{ ignoreVary: true, ignoreSearch: true }`); never caches `/api/*` or `/ws`; prompts manual reload via `SwUpdateBanner` (`SKIP_WAITING`).
+   - Voice Ask: `en-IN`/`hi-IN`/`mr-IN` picker, editable transcript through `/ask`, `speechSynthesis` speak toggle, and explicit unsupported-browser notice.
+   - Wicket Web Push: header `PushBell` with `unsupported`/`unconfigured`/`denied`/`idle`/`subscribed` states, `GET /api/push/config`, admin-only audited `POST /api/push/test`, and zero-AI ball-data alerts with `404`/`410` pruning.
+   - Measured checks: `43/43` unit tests, `10/10` Postgres integration tests, `contract`, `7/7` Playwright Chrome E2E tests, `0` npm audit vulns, and 50-client WS benchmark (`1,650` pairs, `0` missing/dup/OOO, p95 `15 ms`, max `57 ms`).
 7. **18–20 min — Scaling & trade-offs (`ARCHITECTURE.md`, `server/src/realtime/redisBus.ts`)**
-   - Estimate egress at 100k viewers (`100,000 × 450 B × 0.41 / s ≈ 18.5 MB/s`), explain hot-match horizontal gateway sharding, single-room JSON serialization, bounded recent-ball cache, and 5-game retention pruning without resetting `seq`.
+   - Measured frame size (~`494 B` JSON every `2.45s` → `0.408 events/s`) yields ~**`20.2 MB/s` (~`161 Mbps`)** raw broadcast egress at `100,000` concurrent fans before TLS overhead. Explain hot-match gateway sharding, single-room JSON serialization, bounded hot cache, and lossless gzip `ball_archives` (zero deletions).
 
 ## Three Core Walkthrough Questions (Prepared Answers)
 
 1. **How does a reconnecting fan get every missed ball?**
-   Suppose seq 41 was applied, seq 42–44 commit while offline, and seq 45 commits mid-replay. On reconnect (`/ws?matchId=demo&since=41`), `RealtimeHub.handleConnection()` adds the socket in `catching_up` mode with an empty buffer *before* reading `H=44`. Seq 45 queues in `buffer`. `replayRange()` streams 42, 43, 44 from Postgres. `drainBufferAndGoLive()` emits 45, checks `buffer.length === 0`, flips `mode='live'` synchronously, and sends `caught_up`. If a duplicate 44 or early gap arrives, `liveMatchReducer()` ignores `seq <= lastAppliedSeq` and repairs any gap via REST.
+   Suppose seq 41 was applied, seq 42–44 commit while offline, and seq 45 commits mid-replay. On reconnect (`/ws?matchId=demo&since=41`), `RealtimeHub.handleConnection()` adds the socket in `catching_up` mode with an empty buffer *before* reading `H=44`. Seq 45 queues in `buffer`. `replayRange()` streams 42, 43, 44 across `ball_archives` + hot `balls`. `drainBufferAndGoLive()` emits 45, checks `buffer.length === 0`, flips `mode='live'` synchronously, and sends `caught_up`. If a duplicate 44 or early gap arrives, `liveMatchReducer()` ignores `seq <= lastAppliedSeq` and repairs any gap via REST.
 2. **How do you stop the AI inventing stats?**
-   Commentary is constrained to `{ seq, eventType, template }` with approved placeholders and zero raw digits; `validateAndRenderTemplate()` rejects mismatched outcomes or forbidden words and fills numbers on the server. Ask uses the LLM purely as an intent router over 14 allowlisted tools (`AskToolNameSchema`), executes deterministic code against the pinned `asOfSeq` snapshot, and refuses future/weather/prompt-injection queries. Slow LLM calls run outside the DB lock and never delay ball delivery.
+   Commentary receives structured ball facts only (zero user text) and outputs `{ seq, eventType, template }` with approved placeholders and zero raw digits; `validateAndRenderTemplate()` rejects mismatched outcomes or forbidden words and renders numbers server-side. Ask routes through 14 allowlisted tools (`AskToolNameSchema`), executes deterministic code against the pinned `asOfSeq` snapshot, and refuses future/weather/prompt-injection queries. Slow LLM calls run outside the DB lock and never delay ball delivery.
 3. **What breaks first at 100,000 fans?**
-   On one Node box, socket memory, file descriptors, and outbound bandwidth (~18.5 MB/s / 148 Mbps before TLS overhead at ~450 B/ball every 2.45s) saturate first, followed by Postgres replay storms on restart. Fix by sharding a hot match across many WS gateways via Redis/NATS pub/sub, caching recent balls for catch-up, serializing each event once per gateway, updating leaderboards incrementally on over end, and sharing one AI commentary line per ball across every fan.
-
-## 10 Practice Questions
-
-1. **Why plain `pg` instead of Prisma?** Full visibility into `FOR UPDATE` row locks, `pg_advisory_xact_lock`, and parameterized SQL.
-2. **What happens if two G1 instances fire the simulator tick at the same millisecond?** Both lock `matches WHERE id='demo' FOR UPDATE`; the first advances `next_due_at`, the second re-checks `now < dueMs` and exits with zero duplicate ball.
-3. **Why does a wide before legal ball 1 lock predictions for over 1?** `computeNextPredictableOver()` checks `currentOverDeliveries === 0` (which counts extras too).
-4. **Why isn't `seq` reset when a new game starts?** Reusing `seq` breaks replay cursors (`since=<seq>`) and deduplication across game boundaries.
-5. **What protects `demo` even if someone logs in with the seeded admin account?** `app.ts` rejects any `action !== 'step'` on `is_demo` matches with `403 DEMO_PROTECTED`.
-6. **Why separate `balls` from `commentary_jobs`?** So a slow or failed LLM never blocks ball commit or WebSocket delivery.
-7. **How does the client avoid flashing animations on reconnect?** `APPLY_BALL` accepts `isCatchUp: true` during replay, suppressing `lastEventFlash`.
-8. **How is the 5-in-10s chat rate limit atomic across two browser tabs?** Serialized with Redis sorted-set Lua script (when connected) or Postgres `pg_advisory_xact_lock(hashtext('chat-rl:' || userId))`.
-9. **What happens when retention prunes old completed games?** Only ball rows older than the active game + 5 completed games are deleted; `match_cycles`, `innings_summaries`, predictions, points, and chat remain, and `seq` stays monotonic.
-10. **What prevents a blocked abusive chat message from appearing briefly?** Moderation completes synchronously before `INSERT INTO chat_messages` and before `hub.publish`.
-
-## Milestone Update — Lossless History, SSL, Separate AI Lanes & Motion
-
-- **What changed:** Added `db/migrations/002_archive_and_ai_lanes.sql` (`ball_archives`, `expires_at`, lane budgets), `server/src/db.ts` (`resolvePgSsl`), `server/src/matches/cache.ts` (`MatchBallCache`), `server/src/matches/history.ts` (`readReplayBallsPage`), un-gated newest-first `CommentaryWorker` with TTL & exponential backoff, separate concurrency/budget lanes in `LlmProvider`, Framer Motion micro-animations (`MotionConfig reducedMotion="user"`), and an accessible over-by-over table inside `InsightsPanel`.
-- **Plain-language why:** Deliveries are never deleted — old completed games compress cleanly with gzip (round-trip checked before replacing hot rows) so replay works forever from `seq 1` without overflowing free DB limits. Separate AI lanes guarantee that a 24/7 commentary backlog can never starve live chat moderation or Ask.
-- **Test evidence (`npm run verify` — Exit 0):** `secret-scan` passed, `typecheck` 0 errors, `lint` 0 errors, **34/34** unit tests passed (`history-and-ssl.test.ts` verified gzip round-trip, hot-cache eviction & commentary patching, and `resolvePgSsl()`), and `build` succeeded cleanly.
-- **Still pending live DB:** Supply `DATABASE_URL` for your running PostgreSQL 18.3 (`E:\PostgreSql\bin\psql.exe`, port 5432) so we can execute `db:migrate`, `db:seed`, `test:integration`, `contract`, Playwright screenshots, and the 50-client WS load test.
+   On one Node box, socket memory, file descriptors, and outbound bandwidth (~`20.2 MB/s` / `161 Mbps` before TLS overhead at ~`494 B`/ball every `2.45s`) saturate first, followed by Postgres replay storms on restart. Fix by sharding a hot match across stateless WS gateways via Redis/NATS pub/sub, caching recent balls for catch-up, serializing each event once per gateway, updating leaderboards incrementally on over end, and sharing one AI commentary line per ball across every fan.
 
 ## Small Code Change to Try Live (with Proof Test)
 

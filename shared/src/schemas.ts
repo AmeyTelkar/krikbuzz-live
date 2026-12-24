@@ -364,6 +364,17 @@ export const PushUnsubscribeSchema = z
   })
   .strict();
 
+export const PushTestSchema = z
+  .object({
+    matchId: z
+      .string()
+      .min(1)
+      .max(64)
+      .regex(/^[a-zA-Z0-9_-]+$/)
+      .default('demo'),
+  })
+  .strict();
+
 export interface PublicUser {
   id: string;
   email: string;

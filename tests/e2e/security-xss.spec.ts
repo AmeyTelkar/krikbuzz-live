@@ -36,8 +36,8 @@ test('XSS payloads in chat and Ask render inert as plain text without executing'
   expect(chatRes2.status()).toBe(201);
 
   await page.reload({ waitUntil: 'domcontentloaded' });
-  await expect(page.getByText(xssScript)).toBeVisible({ timeout: 15_000 });
-  await expect(page.getByText(xssImg)).toBeVisible();
+  await expect(page.getByText(xssScript).first()).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText(xssImg).first()).toBeVisible();
 
   // Zero injected <img> tags with onerror inside chat, and __xssFired stayed 0
   const xssFired = await page.evaluate(() => (window as unknown as { __xssFired: number }).__xssFired);

@@ -18,6 +18,7 @@ import {
   MatchIdParamSchema,
   PredictionInputSchema,
   PushSubscribeSchema,
+  PushTestSchema,
   PushUnsubscribeSchema,
   SimulateInputSchema,
   type InningsSummary,
@@ -136,6 +137,7 @@ export function createApp(deps: AppDependencies): Express {
   const authThrottle = createAuthThrottle(30, 60_000, { keyByEmail: true, maxIpAttempts: 150 });
   const askThrottle = createAuthThrottle(30, 60_000, { maxIpAttempts: 150 });
   const adminStepThrottle = createAuthThrottle(10, 60_000, { maxIpAttempts: 30 });
+  const pushTestThrottle = createAuthThrottle(5, 60_000, { maxIpAttempts: 20 });
   const askDailyQuota = createDailyQuotaTracker(cfg.ASK_USER_DAILY_LIMIT);
   const modDailyQuota = createDailyQuotaTracker(cfg.MODERATION_USER_DAILY_LIMIT);
 
@@ -837,7 +839,14 @@ export function createApp(deps: AppDependencies): Express {
     }
   });
 
-  // Optional Tier 3 Web Push routes
+  // Tier 3 Web Push routes
+  app.get('/api/push/config', (_req, res) => {
+    res.status(200).json({
+      enabled: push.isEnabled(),
+      publicKey: push.isEnabled() ? cfg.VAPID_PUBLIC_KEY : null,
+    });
+  });
+
   app.post('/api/push/subscribe', requireAuth, async (req, res, next) => {
     try {
       if (!push.isEnabled()) {
@@ -880,6 +889,33 @@ export function createApp(deps: AppDependencies): Express {
       next(err);
     }
   });
+
+  app.post(
+    '/api/push/test',
+    pushTestThrottle,
+    requireAuth,
+    requireAdmin,
+    async (req, res, next) => {
+      try {
+        if (!push.isEnabled()) {
+          throw new AppError(
+            503,
+            'PUSH_NOT_CONFIGURED',
+            'Web Push VAPID keys are not configured on this server.',
+          );
+        }
+        const input = PushTestSchema.parse(req.body ?? {});
+        const result = await push.sendTestPush(req.user!.id, input.matchId);
+        await pool.query(
+          'INSERT INTO admin_audit_logs (user_id, match_id, action, result_seq) VALUES ($1, $2, $3, $4)',
+          [req.user!.id, input.matchId, 'push_test', result.sent],
+        );
+        res.status(200).json(result);
+      } catch (err) {
+        next(err);
+      }
+    },
+  );
 
   // Unknown API route returns JSON 404 (never HTML SPA fallback)
   app.use('/api', (_req, _res, next) => {

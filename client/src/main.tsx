@@ -26,9 +26,25 @@ const queryClient = new QueryClient({
 
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/sw.js').catch(() => {
-      // Service worker registration is optional enhancement
-    });
+    navigator.serviceWorker
+      .register('/sw.js')
+      .then((reg) => {
+        if (reg.waiting && navigator.serviceWorker.controller) {
+          window.dispatchEvent(new CustomEvent('krikbuzz:sw-update', { detail: reg }));
+        }
+        reg.addEventListener('updatefound', () => {
+          const installing = reg.installing;
+          if (!installing) return;
+          installing.addEventListener('statechange', () => {
+            if (installing.state === 'installed' && navigator.serviceWorker.controller) {
+              window.dispatchEvent(new CustomEvent('krikbuzz:sw-update', { detail: reg }));
+            }
+          });
+        });
+      })
+      .catch(() => {
+        // Service worker registration is optional enhancement
+      });
   });
 }
 

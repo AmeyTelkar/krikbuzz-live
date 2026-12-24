@@ -2,7 +2,7 @@
 
 A mobile-first, real-time simulated T20 cricket match centre built for Round 2 of the Full Stack Developer coding challenge. Opens directly on a live simulated match (`demo`: Solapur Strikers vs Pune Falcons) with sub-second native WebSocket delivery, strict cursor replay, transactional next-over predictions, moderated fan chat, grounded match Q&A, interactive 3D cricket ball dragging, and draggable 3D wicketkeeping glove drawers on both desktop and mobile.
 
-> Verified status: Local PostgreSQL 18.3 migrations, seed, 39/39 unit tests, 9/9 Postgres integration tests (including security suite), contract checks, Playwright Glove Drawer checks (`360x740`, `390x844`, `1440x900`), Playwright DOM XSS check, `npm audit --audit-level=high` (`0` vulnerabilities), production builds, and the 50-client WebSocket benchmark (1,650 pairs, 0 missing, 0 duplicate, 0 out-of-order, p95 15 ms, max 57 ms) all pass. Pending: G1 Docker Compose Redis run, live HTTPS deployment, and live-URL bonus verification. See [docs/verification.md](docs/verification.md) and [docs/SECURITY.md](docs/SECURITY.md).
+> Verified status: Local PostgreSQL 18.3 migrations, seed, 43/43 unit tests, 10/10 Postgres integration tests (including security suite and admin-only audited test push), contract checks, Playwright E2E checks (Glove Drawers, DOM XSS, Offline PWA, Voice Ask, and Push Bell), `npm audit --audit-level=high` (`0` vulnerabilities), production builds, and the 50-client WebSocket benchmark (1,650 pairs, 0 missing, 0 duplicate, 0 out-of-order, p95 15 ms, max 57 ms) all pass. Pending: G1 Docker Compose Redis run and live HTTPS deployment (scheduled 26 Dec). See [docs/verification.md](docs/verification.md) and [docs/SECURITY.md](docs/SECURITY.md).
 
 ## Table of Contents
 
@@ -44,6 +44,12 @@ All screenshots below were captured from the real running production build using
 | Play Drawer (Predict and Rankings) | Talk Drawer (Fan Chat) | Talk Drawer (Ask Match with Voice) |
 | --- | --- | --- |
 | ![Mobile Play Drawer Open](docs/screenshots/mobile-360x740-play-open.png) | ![Mobile Talk Drawer Chat](docs/screenshots/mobile-360x740-talk-chat.png) | ![Mobile Talk Drawer Ask](docs/screenshots/mobile-390x844-talk-ask.png) |
+
+### Bonus Features (Local Production Build Verified)
+
+| Offline PWA Scorecard (390x844) | Voice Ask (en-IN / hi-IN / mr-IN + Unsupported Notice) | Wicket Push Bell (Hides Admin Test Button from Fans) |
+| --- | --- | --- |
+| ![Offline PWA Scorecard](docs/screenshots/mobile-390x844-offline-pwa.png) | ![Voice Ask Panel](docs/screenshots/desktop-1440-voice-ask.png) | ![Push Bell Dialog](docs/screenshots/desktop-1440-push-bell.png) |
 
 ## How to Run (Frontend and Backend)
 
@@ -381,7 +387,7 @@ Deliveries are never deleted. At 2.5s per ball (`34,560 balls/day`), 41 days (21
 
 ## Environment Variables
 
-Copy `.env.example` to `.env` (never commit `.env`).
+Copy `.env.example` to `.env` (never commit `.env`). Never put `LLM_API_KEY` or `VAPID_PRIVATE_KEY` in GitHub; paste them only into your host's private Environment Variables panel. If you ever want zero external AI calls in a test environment, set `LLM_DAILY_BUDGET=0`.
 
 | Group | Variables |
 | --- | --- |
@@ -430,7 +436,7 @@ $base = "http://127.0.0.1:3000"   # replace with https://YOUR-DEPLOYED-HOST afte
 npm run contract -- --url $base
 npm run loadtest -- --url $base --clients 50 --seconds 80
 npm run loadtest -- --url $base --clients 50 --seconds 35 --reconnect 10
-$env:PW_CHANNEL = "chrome"; $env:BASE_URL = $base; npx playwright test tests/e2e/glove-drawers.spec.ts tests/e2e/security-xss.spec.ts --project=desktop-1440
+$env:PW_CHANNEL = "chrome"; $env:BASE_URL = $base; npx playwright test tests/e2e/glove-drawers.spec.ts tests/e2e/security-xss.spec.ts tests/e2e/bonus-features.spec.ts --project=desktop-1440 --workers=1
 ```
 
 ## Feature Status Matrix
@@ -447,9 +453,9 @@ $env:PW_CHANNEL = "chrome"; $env:BASE_URL = $base; npx playwright test tests/e2e
 | Security Hardening Pass | Yes | Yes | No | Strict CSP (`script-src 'self'`), 10KB/2KB caps, `0` npm audit vulns, DOM XSS test pass |
 | G1 Two-Node Redis Scale | Yes | Typecheck/build only | No | Needs Docker Desktop for `--profile scale` run |
 | G2 Innings Summaries | Yes | Yes | No | Unit test verifies 3 evidence-backed highlights |
-| Bonus: Offline PWA | Partial | Build verified | No | Shell cache built; PNG 192/512 icons and update banner pending |
-| Bonus: Wicket Web Push | Partial | Build verified | No | Backend notifier + SW handler built; VAPID keys and bell UI pending |
-| Bonus: Voice Ask | Partial | Build verified | No | `en-IN` Web Speech mic built; `hi-IN`/`mr-IN` picker and TTS pending |
+| Bonus: Offline PWA | Yes | Yes | No | PNG 192/512/maskable icons, shortcuts, `krikbuzz-shell-v3` precache, manual reload prompt, offline banner verified |
+| Bonus: Wicket Web Push | Yes | Yes | No | `GET /api/push/config`, admin-only audited `POST /api/push/test`, header Bell UI, VAPID keys in local `.env` only |
+| Bonus: Voice Ask | Yes | Yes | No | `en-IN`/`hi-IN`/`mr-IN` picker, editable transcript, speak-answer toggle, Firefox unsupported notice verified |
 
 ## Key Design Decisions and Trade-offs
 

@@ -95,7 +95,8 @@ function dedupeAndSortBalls(balls: BallEvent[]): BallEvent[] {
 function updateSnapshotWithBall(snap: MatchSnapshotResponse | null, ball: BallEvent): MatchSnapshotResponse | null {
   if (!snap) return snap;
   const isNewCycle = ball.cycleId !== snap.cycleId;
-  const isNewOver = isNewCycle || ball.innings !== snap.innings || ball.over !== snap.over;
+  const isNewInnings = isNewCycle || ball.innings !== snap.innings;
+  const isNewOver = isNewInnings || ball.over !== snap.over;
 
   const currentOverBalls = isNewOver
     ? [ball]
@@ -146,6 +147,10 @@ function updateSnapshotWithBall(snap: MatchSnapshotResponse | null, ball: BallEv
     currentOverBalls,
     lastBall: ball,
     phase: ball.innings === 2 ? 'innings2' : 'innings1',
+    // Clear stale crease players immediately across innings/cycle changes until fresh snapshot arrives
+    striker: isNewInnings ? null : snap.striker,
+    nonStriker: isNewInnings ? null : snap.nonStriker,
+    currentBowler: isNewInnings ? null : snap.currentBowler,
     // Clear stale previous-game summary & result metadata immediately when a new cycle starts
     innings1Summary: isNewCycle ? null : snap.innings1Summary,
     resultSummary: isNewCycle ? null : snap.resultSummary,

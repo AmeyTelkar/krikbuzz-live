@@ -36,10 +36,18 @@ export function MatchHero({
 
   return (
     <section
-      key={lastEventFlash ? `${snapshot.id}-${lastEventFlash.kind}-${lastEventFlash.key}` : snapshot.id}
+      key={snapshot.id}
       aria-label="Live match scorecard"
-      className={`hero-surface p-4 sm:p-6 ${flashClass}`}
+      className="hero-surface p-4 sm:p-6"
     >
+      {/* Dedicated flash overlay so the 3D cricket ball never remounts mid-drag on 4/6/W */}
+      {lastEventFlash && (
+        <div
+          key={`${lastEventFlash.kind}-${lastEventFlash.key}`}
+          aria-hidden="true"
+          className={`pointer-events-none absolute inset-0 rounded-[inherit] ${flashClass}`}
+        />
+      )}
       {/* Polite concise live announcement for significant events only */}
       <div className="sr-only" aria-live="polite" aria-atomic="true">
         {liveAnnouncement}

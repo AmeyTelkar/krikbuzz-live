@@ -1,17 +1,65 @@
 {
+  "id": "/",
   "name": "Krikbuzz Live",
   "short_name": "Krikbuzz",
-  "description": "Mobile-first live simulated T20 cricket match centre.",
+  "description": "Mobile-first live simulated T20 cricket match centre with AI commentary, predictions, fan chat, and grounded match Q&A.",
   "start_url": "/",
+  "scope": "/",
   "display": "standalone",
   "background_color": "#FAF7F4",
   "theme_color": "#8F2436",
   "icons": [
     {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512-maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
       "src": "/favicon.svg",
       "sizes": "any",
       "type": "image/svg+xml",
-      "purpose": "any maskable"
+      "purpose": "any"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Predict next over",
+      "short_name": "Predict",
+      "description": "Open the next-over prediction panel and live rankings.",
+      "url": "/?open=play",
+      "icons": [
+        {
+          "src": "/icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Fan chat",
+      "short_name": "Chat",
+      "description": "Jump straight into live moderated fan chat and Ask the match.",
+      "url": "/?open=talk",
+      "icons": [
+        {
+          "src": "/icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
     }
   ]
 }

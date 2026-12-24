@@ -83,4 +83,67 @@ export class PushNotifier {
       }),
     );
   }
+
+  /**
+   * Admin-only test push: sends strictly to the requesting admin's own subscribed devices.
+   * Built deterministically with zero AI calls; prunes expired 404/410 subscriptions.
+   */
+  async sendTestPush(
+    userId: string,
+    matchId: string,
+  ): Promise<{ subscriptions: number; sent: number; pruned: number }> {
+    if (!this.enabled) {
+      return { subscriptions: 0, sent: 0, pruned: 0 };
+    }
+
+    const subs = await this.pool.query<{
+      id: string;
+      endpoint: string;
+      p256dh: string;
+      auth: string;
+    }>(
+      'SELECT id, endpoint, p256dh, auth FROM push_subscriptions WHERE user_id = $1 AND match_id = $2',
+      [userId, matchId],
+    );
+
+    if (subs.rows.length === 0) {
+      return { subscriptions: 0, sent: 0, pruned: 0 };
+    }
+
+    const payload = JSON.stringify({
+      title: 'Krikbuzz Live — Test Alert',
+      body: 'Wicket push notifications are active on this device.',
+      url: matchId === 'demo' ? '/' : `/matches/${encodeURIComponent(matchId)}`,
+      seq: `test-${Date.now()}`,
+    });
+
+    let sent = 0;
+    let pruned = 0;
+
+    await Promise.allSettled(
+      subs.rows.map(async (sub) => {
+        try {
+          await webpush.sendNotification(
+            {
+              endpoint: sub.endpoint,
+              keys: { p256dh: sub.p256dh, auth: sub.auth },
+            },
+            payload,
+          );
+          sent += 1;
+        } catch (err) {
+          const status = (err as { statusCode?: number }).statusCode;
+          if (status === 404 || status === 410) {
+            await this.pool.query('DELETE FROM push_subscriptions WHERE id = $1', [sub.id]);
+            pruned += 1;
+            logger.info({ subId: sub.id }, 'Pruned expired Web Push subscription during test');
+          } else {
+            logger.warn({ err, subId: sub.id }, 'Web Push test send failed');
+          }
+        }
+      }),
+    );
+
+    return { subscriptions: subs.rows.length, sent, pruned };
+  }
 }

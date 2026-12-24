@@ -1,11 +1,13 @@
 import { lazy, Suspense, useCallback, useState } from 'react';
-import { Link, Route, Routes, useParams } from 'react-router-dom';
+import { Link, Route, Routes, useMatch, useParams } from 'react-router-dom';
 import { Moon, Sun, LogOut, Shield, Calendar } from 'lucide-react';
 import { useAuth } from './lib/auth';
 import { useTheme } from './lib/theme';
 import { BrandMark } from './components/Graphics';
 import { AuthSheet } from './components/AuthSheet';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import { PushBell } from './components/PushBell';
+import { SwUpdateBanner } from './components/SwUpdateBanner';
 import { LiveMatchPage } from './pages/LiveMatchPage';
 import { MatchesPage } from './pages/MatchesPage';
 import { NotFoundPage } from './pages/NotFoundPage';
@@ -23,6 +25,8 @@ export function App() {
   const { user, isAuthenticated, openAuth, logout } = useAuth();
   const { theme, toggleTheme } = useTheme();
   const [headerPill, setHeaderPill] = useState<React.ReactNode>(null);
+  const routeMatch = useMatch('/matches/:id');
+  const activeMatchId = routeMatch?.params.id ?? 'demo';
 
   const handlePill = useCallback((node: React.ReactNode) => {
     setHeaderPill(node);
@@ -31,6 +35,7 @@ export function App() {
   return (
     <ErrorBoundary>
       <div className="min-h-screen flex flex-col">
+        <SwUpdateBanner />
         <header className="sticky top-0 z-40 border-b border-[var(--border)] bg-[var(--header-bg)] backdrop-blur-md">
           <div className="mx-auto flex h-[56px] max-w-[1260px] items-center justify-between gap-2 px-3.5 sm:px-6">
             <div className="flex items-center gap-3 min-w-0">
@@ -61,6 +66,8 @@ export function App() {
 
             <div className="flex items-center gap-2 shrink-0">
               <div className="hidden xs:block sm:block">{headerPill}</div>
+
+              <PushBell matchId={activeMatchId} />
 
               <button
                 type="button"

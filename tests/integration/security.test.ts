@@ -3,6 +3,7 @@ import 'dotenv/config';
 import request from 'supertest';
 import WebSocket from 'ws';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import webpush from 'web-push';
 import { loadConfig } from '../../server/src/config.js';
 import { createPool, pingDb, type DbPool } from '../../server/src/db.js';
 import { runMigrations } from '../../server/src/migrate.js';
@@ -69,11 +70,17 @@ beforeAll(async () => {
     reservedDailyBudget: 0,
     timeoutMs: 3000,
   });
-  const push = new PushNotifier(pool, { publicKey: '', privateKey: '', subject: cfg.VAPID_SUBJECT });
+  const testVapid = webpush.generateVAPIDKeys();
+  const push = new PushNotifier(pool, {
+    publicKey: testVapid.publicKey,
+    privateKey: testVapid.privateKey,
+    subject: cfg.VAPID_SUBJECT,
+  });
+  const appCfg = { ...cfg, VAPID_PUBLIC_KEY: testVapid.publicKey, VAPID_PRIVATE_KEY: testVapid.privateKey };
   const onCommitted = async (c: CommittedDeliveryResult) => {
     hub.publish(c.matchId, c.ball);
   };
-  const app = createApp({ cfg, pool, cache: null, hub, redisBus: null, llm, push, onCommitted });
+  const app = createApp({ cfg: appCfg, pool, cache: null, hub, redisBus: null, llm, push, onCommitted });
   server = http.createServer(app);
   hub.attach(server);
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', () => resolve()));
@@ -290,5 +297,50 @@ describe('Security hardening integration tests', () => {
     expect(tableCheck.rows[0]?.name).toBe('balls');
     const ballsAfter = await pool.query<{ cnt: string }>('SELECT COUNT(*)::text AS cnt FROM balls');
     expect(Number(ballsAfter.rows[0]?.cnt)).toBeGreaterThanOrEqual(Number(ballsBefore.rows[0]?.cnt));
+  });
+
+  it('protects POST /api/push/test as admin-only, strict-validated, and audited', async () => {
+    if (!dbAvailable) return;
+    const api = request(server);
+
+    const cfgRes = await api.get('/api/push/config');
+    expect(cfgRes.status).toBe(200);
+    expect(cfgRes.body.enabled).toBe(true);
+    expect(typeof cfgRes.body.publicKey).toBe('string');
+
+    const unauth = await api.post('/api/push/test').send({ matchId: 'demo' });
+    expect(unauth.status).toBe(401);
+
+    const fanLogin = await api.post('/api/auth/login').send({
+      email: process.env.SEED_FAN_EMAIL ?? 'fan@krikbuzz.demo',
+      password: process.env.SEED_FAN_PASSWORD ?? 'ChangeMeFan!2026',
+    });
+    const fanPushTest = await api
+      .post('/api/push/test')
+      .set('Authorization', `Bearer ${fanLogin.body.token}`)
+      .send({ matchId: 'demo' });
+    expect(fanPushTest.status).toBe(403);
+
+    const adminLogin = await api.post('/api/auth/login').send({
+      email: process.env.SEED_ADMIN_EMAIL ?? 'admin@krikbuzz.demo',
+      password: process.env.SEED_ADMIN_PASSWORD ?? 'ChangeMeAdmin!2026',
+    });
+    const badBody = await api
+      .post('/api/push/test')
+      .set('Authorization', `Bearer ${adminLogin.body.token}`)
+      .send({ matchId: 'demo', extraField: 1 });
+    expect(badBody.status).toBe(400);
+
+    const adminPushTest = await api
+      .post('/api/push/test')
+      .set('Authorization', `Bearer ${adminLogin.body.token}`)
+      .send({ matchId: 'demo' });
+    expect(adminPushTest.status).toBe(200);
+    expect(adminPushTest.body).toEqual({ subscriptions: 0, sent: 0, pruned: 0 });
+
+    const audit = await pool.query<{ action: string }>(
+      "SELECT action FROM admin_audit_logs WHERE action = 'push_test' ORDER BY id DESC LIMIT 1",
+    );
+    expect(audit.rows[0]?.action).toBe('push_test');
   });
 });

@@ -1,12 +1,50 @@
 // Krikbuzz Live service worker (versioned app shell + Web Push handler)
 // Security guarantee: NEVER caches /api/* authenticated endpoints, tokens, or private chat.
-const SHELL_CACHE = 'krikbuzz-shell-v1';
-const SHELL_ASSETS = ['/', '/index.html', '/favicon.svg', '/manifest.webmanifest'];
+const SHELL_CACHE = 'krikbuzz-shell-v3';
+const SHELL_ASSETS = [
+  '/',
+  '/index.html',
+  '/favicon.svg',
+  '/theme-init.js',
+  '/manifest.webmanifest',
+  '/icons/icon-192.png',
+  '/icons/icon-512.png',
+  '/icons/icon-512-maskable.png',
+];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(SHELL_CACHE).then((cache) => cache.addAll(SHELL_ASSETS)).then(() => self.skipWaiting()),
+    caches.open(SHELL_CACHE).then(async (cache) => {
+      // Precache static shell assets first
+      await cache.addAll(SHELL_ASSETS);
+      // Parse /index.html so hashed Vite JS/CSS/font bundles work offline on the very first visit
+      try {
+        const res = await fetch('/index.html', { cache: 'no-cache' });
+        if (res.ok) {
+          const html = await res.text();
+          await cache.put(
+            '/index.html',
+            new Response(html, { headers: { 'content-type': 'text/html; charset=utf-8' } }),
+          );
+          const matches = [
+            ...html.matchAll(/(?:src|href)="(\/assets\/[^"]+\.(?:js|css|woff2))"/g),
+          ].map((m) => m[1]);
+          const uniqueAssets = [...new Set(matches)];
+          if (uniqueAssets.length > 0) {
+            await cache.addAll(uniqueAssets);
+          }
+        }
+      } catch {
+        // Non-fatal; runtime fetch handler caches assets as they load
+      }
+    }),
   );
+});
+
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'SKIP_WAITING') {
+    self.skipWaiting();
+  }
 });
 
 self.addEventListener('activate', (event) => {
@@ -31,22 +69,32 @@ self.addEventListener('fetch', (event) => {
 
   if (req.mode === 'navigate') {
     event.respondWith(
-      fetch(req).catch(() => caches.match('/index.html').then((r) => r || new Response('Offline', { status: 503 }))),
+      fetch(req).catch(() =>
+        caches.match('/index.html').then((r) => r || new Response('Offline', { status: 503 })),
+      ),
     );
     return;
   }
 
+  // Match ignoring Vary: Origin and query strings so same-origin <script type="module" crossorigin>
+  // and font requests always hit the precached shell assets while offline.
   event.respondWith(
-    caches.match(req).then((cached) => {
-      if (cached) return cached;
-      return fetch(req).then((res) => {
-        if (res.ok && res.type === 'basic') {
-          const clone = res.clone();
-          caches.open(SHELL_CACHE).then((cache) => cache.put(req, clone));
-        }
-        return res;
-      });
-    }),
+    caches
+      .match(url.pathname, { ignoreVary: true, ignoreSearch: true })
+      .then((cached) => {
+        if (cached) return cached;
+        return caches.match(req, { ignoreVary: true });
+      })
+      .then((cached) => {
+        if (cached) return cached;
+        return fetch(req).then((res) => {
+          if (res.ok && res.type === 'basic') {
+            const clone = res.clone();
+            caches.open(SHELL_CACHE).then((cache) => cache.put(url.pathname, clone));
+          }
+          return res;
+        });
+      }),
   );
 });
 
@@ -61,8 +109,8 @@ self.addEventListener('push', (event) => {
   event.waitUntil(
     self.registration.showNotification(data.title, {
       body: data.body,
-      icon: '/favicon.svg',
-      badge: '/favicon.svg',
+      icon: '/icons/icon-192.png',
+      badge: '/icons/icon-192.png',
       tag: data.seq ? `wicket-${data.seq}` : 'krikbuzz-wicket',
       data: { url: data.url || '/' },
     }),

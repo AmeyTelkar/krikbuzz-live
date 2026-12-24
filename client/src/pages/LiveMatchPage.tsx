@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { Radio, ClipboardList, Target, MessageSquare, HelpCircle, BarChart3 } from 'lucide-react';
 import { useMatchSocket } from '../lib/useMatchSocket';
 import { MatchHero } from '../components/MatchHero';
@@ -44,6 +45,22 @@ export function LiveMatchPage({
 
   const isMobileGlove = useMediaQuery('(max-width: 767px)');
   const isDesktop = useMediaQuery('(min-width: 1024px)');
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  // Handle PWA manifest shortcuts (?open=play / ?open=talk) once on launch
+  useEffect(() => {
+    const openParam = searchParams.get('open');
+    if (openParam !== 'play' && openParam !== 'talk') return;
+    if (openParam === 'play') {
+      setOpenDrawer('left');
+    } else {
+      setDrawerTalkTab('chat');
+      setOpenDrawer('right');
+    }
+    const next = new URLSearchParams(searchParams);
+    next.delete('open');
+    setSearchParams(next, { replace: true });
+  }, [searchParams, setSearchParams]);
 
   // Reset pick indicator whenever the open prediction window changes
   const predictionWindowKey = state.nextPredictableOver
@@ -165,6 +182,7 @@ export function LiveMatchPage({
           state={state.connectionState}
           isOfflineCached={state.isOfflineCached}
           cachedAt={state.cachedAt}
+          lastSeq={state.lastAppliedSeq}
         />
 
         {/* Desktop 2/3 match column + 1/3 action rail aligned at top of hero */}
