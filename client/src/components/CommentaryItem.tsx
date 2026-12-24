@@ -1,8 +1,9 @@
 import { useMemo, useRef, useState } from 'react';
-import { Sparkles, ArrowUp } from 'lucide-react';
+import { Sparkles, ArrowUp, Pause, Play, EyeOff, Eye } from 'lucide-react';
 import type { BallEvent } from '@krikbuzz/shared';
 
 type FeedFilter = 'all' | 'boundaries' | 'wickets';
+const COMPACT_KEY = 'krikbuzz-commentary-compact';
 
 function outcomeTile(ball: BallEvent): { label: string; cls: string } {
   if (ball.wicket) return { label: 'W', cls: 'bg-[#C81E45] text-white' };
@@ -24,6 +25,14 @@ export function CommentaryFeed({
   onLoadOlder: () => Promise<boolean>;
 }) {
   const [filter, setFilter] = useState<FeedFilter>('all');
+  const [compact, setCompact] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem(COMPACT_KEY) === 'true';
+    } catch {
+      return false;
+    }
+  });
+  const [pausedAtSeq, setPausedAtSeq] = useState<number | null>(null);
   const [hasMore, setHasMore] = useState(true);
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [isScrolledDown, setIsScrolledDown] = useState(false);
@@ -31,11 +40,32 @@ export function CommentaryFeed({
   const containerRef = useRef<HTMLDivElement | null>(null);
 
   const latestSeq = balls[balls.length - 1]?.seq ?? 0;
+  const pausedNewCount = pausedAtSeq !== null ? Math.max(0, latestSeq - pausedAtSeq) : 0;
   const newBallsWhileReading =
-    isScrolledDown && seenSeqAtScroll !== null ? Math.max(0, latestSeq - seenSeqAtScroll) : 0;
+    pausedAtSeq === null && isScrolledDown && seenSeqAtScroll !== null
+      ? Math.max(0, latestSeq - seenSeqAtScroll)
+      : 0;
+
+  const toggleCompact = () => {
+    setCompact((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem(COMPACT_KEY, String(next));
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+  };
+
+  const togglePause = () => {
+    setPausedAtSeq((prev) => (prev === null ? latestSeq : null));
+  };
 
   const grouped = useMemo(() => {
-    const filtered = balls
+    const visibleSource =
+      pausedAtSeq !== null ? balls.filter((b) => b.seq <= pausedAtSeq) : balls;
+    const filtered = visibleSource
       .filter((b) => {
         if (filter === 'boundaries') return b.batRuns === 4 || b.batRuns === 6;
         if (filter === 'wickets') return Boolean(b.wicket);
@@ -78,7 +108,7 @@ export function CommentaryFeed({
       g.items.push(b);
     }
     return groups;
-  }, [balls, filter]);
+  }, [balls, filter, pausedAtSeq]);
 
   const handleScroll = () => {
     const el = containerRef.current;
@@ -111,13 +141,13 @@ export function CommentaryFeed({
     <div className="panel-surface p-4">
       <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[var(--border)]">
         <h2 className="font-display text-lg font-semibold">Live Commentary</h2>
-        <div className="flex items-center gap-1.5" role="group" aria-label="Filter commentary">
+        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter commentary">
           {(['all', 'boundaries', 'wickets'] as FeedFilter[]).map((f) => (
             <button
               key={f}
               type="button"
               onClick={() => setFilter(f)}
-              className={`min-h-[36px] rounded-lg px-3 text-xs font-semibold capitalize transition ${
+              className={`min-h-[34px] rounded-lg px-2.5 text-xs font-semibold capitalize transition ${
                 filter === f
                   ? 'bg-[var(--accent)] text-[var(--accent-ink)]'
                   : 'bg-[var(--control)] text-[var(--muted)] hover:text-[var(--text)]'
@@ -126,8 +156,63 @@ export function CommentaryFeed({
               {f}
             </button>
           ))}
+          <button
+            type="button"
+            onClick={toggleCompact}
+            aria-pressed={compact}
+            aria-label={compact ? 'Show commentary text' : 'Hide commentary text'}
+            className={`inline-flex min-h-[34px] items-center gap-1 rounded-lg px-2.5 text-xs font-semibold transition ${
+              compact
+                ? 'bg-[var(--accent)] text-[var(--accent-ink)]'
+                : 'bg-[var(--control)] text-[var(--muted)] hover:text-[var(--text)]'
+            }`}
+          >
+            {compact ? (
+              <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+            ) : (
+              <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
+            )}
+            <span>{compact ? 'Show text' : 'Hide text'}</span>
+          </button>
+          <button
+            type="button"
+            onClick={togglePause}
+            aria-pressed={pausedAtSeq !== null}
+            aria-label={pausedAtSeq !== null ? 'Resume commentary feed' : 'Pause commentary feed'}
+            className={`inline-flex min-h-[34px] items-center gap-1 rounded-lg px-2.5 text-xs font-semibold transition ${
+              pausedAtSeq !== null
+                ? 'bg-[#FFBE55] text-[#07101A]'
+                : 'bg-[var(--control)] text-[var(--muted)] hover:text-[var(--text)]'
+            }`}
+          >
+            {pausedAtSeq !== null ? (
+              <Play className="h-3.5 w-3.5" aria-hidden="true" />
+            ) : (
+              <Pause className="h-3.5 w-3.5" aria-hidden="true" />
+            )}
+            <span>{pausedAtSeq !== null ? 'Resume' : 'Pause'}</span>
+          </button>
         </div>
       </div>
+
+      {pausedAtSeq !== null && (
+        <div
+          role="status"
+          className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--extra)]/40 bg-[var(--extra)]/10 px-3 py-2 text-xs text-[var(--text)]"
+        >
+          <span>
+            Commentary paused at seq #{pausedAtSeq}. Scoreboard stays live
+            {pausedNewCount > 0 ? ` · ${pausedNewCount} new ${pausedNewCount === 1 ? 'ball' : 'balls'} waiting` : ''}.
+          </span>
+          <button
+            type="button"
+            onClick={togglePause}
+            className="font-semibold text-[var(--accent)] hover:underline whitespace-nowrap"
+          >
+            Resume live
+          </button>
+        </div>
+      )}
 
       {newBallsWhileReading > 0 && (
         <div className="sticky top-2 z-10 mt-2 flex justify-center">
@@ -170,7 +255,7 @@ export function CommentaryFeed({
                   return (
                     <li
                       key={`${ball.matchId}-${ball.seq}`}
-                      className="flex items-start gap-3 py-2.5"
+                      className={`flex gap-3 ${compact ? 'items-center py-2' : 'items-start py-2.5'}`}
                     >
                       <div className="flex shrink-0 flex-col items-center gap-1 pt-0.5 w-11">
                         <span
@@ -183,23 +268,32 @@ export function CommentaryFeed({
                         </span>
                       </div>
                       <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-center gap-1.5 text-xs text-[var(--muted)]">
-                          <span className="font-semibold text-[var(--text)]">{ball.bowler}</span>
-                          <span>to</span>
-                          <span className="font-semibold text-[var(--text)]">{ball.batter}</span>
-                          {ball.commentarySource === 'ai' && (
-                            <span
-                              className="inline-flex items-center gap-0.5 rounded bg-[var(--connected)]/15 px-1.5 py-0.5 text-[10px] font-semibold text-[var(--connected)]"
-                              title="AI-generated grounded commentary"
-                            >
-                              <Sparkles className="h-2.5 w-2.5" aria-hidden="true" />
-                              AI
+                        <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-xs text-[var(--muted)]">
+                          <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                            <span className="font-semibold text-[var(--text)]">{ball.bowler}</span>
+                            <span>to</span>
+                            <span className="font-semibold text-[var(--text)]">{ball.batter}</span>
+                            {!compact && ball.commentarySource === 'ai' && (
+                              <span
+                                className="inline-flex items-center gap-0.5 rounded bg-[var(--connected)]/15 px-1.5 py-0.5 text-[10px] font-semibold text-[var(--connected)]"
+                                title="AI-generated grounded commentary"
+                              >
+                                <Sparkles className="h-2.5 w-2.5" aria-hidden="true" />
+                                AI
+                              </span>
+                            )}
+                          </div>
+                          {compact && (
+                            <span className="shrink-0 font-semibold tabular-nums text-[var(--text)]">
+                              {ball.score.runs}/{ball.score.wickets}
                             </span>
                           )}
                         </div>
-                        <p className="mt-0.5 text-sm leading-snug text-[var(--text)]">
-                          {ball.commentary}
-                        </p>
+                        {!compact && (
+                          <p className="mt-0.5 text-sm leading-snug text-[var(--text)]">
+                            {ball.commentary}
+                          </p>
+                        )}
                       </div>
                     </li>
                   );
