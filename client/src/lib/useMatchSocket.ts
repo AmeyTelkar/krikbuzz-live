@@ -38,7 +38,7 @@ function readOfflinePublicSnapshot(
 
 export function useMatchSocket(matchId: string): {
   state: LiveMatchState;
-  refreshSnapshot: () => Promise<void>;
+  refreshSnapshot: () => Promise<number | null>;
   loadOlderBalls: () => Promise<boolean>;
   addOptimisticApprovedChat: (msg: ChatMessage) => void;
 } {
@@ -54,12 +54,12 @@ export function useMatchSocket(matchId: string): {
   const catchingUpRef = useRef(true);
 
   useEffect(() => {
-    lastSeqRef.current = state.lastAppliedSeq;
+    lastSeqRef.current = Math.max(lastSeqRef.current, state.lastAppliedSeq);
     lastInningsRef.current = state.snapshot?.innings ?? null;
     lastCycleRef.current = state.snapshot?.cycleId ?? null;
   }, [state.lastAppliedSeq, state.snapshot?.innings, state.snapshot?.cycleId]);
 
-  const refreshSnapshot = useCallback(async () => {
+  const refreshSnapshot = useCallback(async (): Promise<number | null> => {
     try {
       const [snap, lb, chat, sum] = await Promise.all([
         apiRequest<MatchSnapshotResponse>(`/api/matches/${encodeURIComponent(matchId)}`),
@@ -73,16 +73,21 @@ export function useMatchSocket(matchId: string): {
           `/api/matches/${encodeURIComponent(matchId)}/summaries`,
         ),
       ]);
-      if (!mountedRef.current) return;
+      if (!mountedRef.current) return null;
+      lastSeqRef.current = Math.max(lastSeqRef.current, snap.lastSeq);
+      lastInningsRef.current = snap.innings;
+      lastCycleRef.current = snap.cycleId;
       saveOfflinePublicSnapshot(matchId, snap);
       dispatch({ type: 'INIT_SNAPSHOT', snapshot: snap });
       dispatch({ type: 'SET_LEADERBOARD', leaderboard: lb.leaderboard });
       dispatch({ type: 'SET_CHAT', messages: chat.messages });
       dispatch({ type: 'SET_SUMMARIES', summaries: sum.summaries });
+      return snap.lastSeq;
     } catch {
-      if (!mountedRef.current) return;
+      if (!mountedRef.current) return null;
       const cached = readOfflinePublicSnapshot(matchId);
       if (cached) {
+        lastSeqRef.current = Math.max(lastSeqRef.current, cached.snapshot.lastSeq);
         dispatch({
           type: 'INIT_SNAPSHOT',
           snapshot: cached.snapshot,
@@ -91,6 +96,7 @@ export function useMatchSocket(matchId: string): {
         });
       }
       dispatch({ type: 'SET_CONNECTION', state: navigator.onLine ? 'reconnecting' : 'offline' });
+      return cached?.snapshot.lastSeq ?? null;
     }
   }, [matchId]);
 
@@ -132,26 +138,46 @@ export function useMatchSocket(matchId: string): {
   }, []);
 
   useEffect(() => {
+    let cancelled = false;
     mountedRef.current = true;
+    // Reset match-scoped cursors when switching matchId
+    lastSeqRef.current = 0;
+    lastInningsRef.current = null;
+    lastCycleRef.current = null;
 
-    const connect = () => {
-      if (!mountedRef.current) return;
+    const closeActiveSocket = () => {
+      if (wsRef.current) {
+        const old = wsRef.current;
+        wsRef.current = null;
+        old.close();
+      }
+    };
+
+    const connect = (sinceOverride?: number) => {
+      if (cancelled || !mountedRef.current) return;
+      if (reconnectTimerRef.current !== null) {
+        window.clearTimeout(reconnectTimerRef.current);
+        reconnectTimerRef.current = null;
+      }
       if (!navigator.onLine) {
+        closeActiveSocket();
         dispatch({ type: 'SET_CONNECTION', state: 'offline' });
         return;
       }
 
+      closeActiveSocket();
       catchingUpRef.current = true;
       dispatch({
         type: 'SET_CONNECTION',
         state: retryAttemptRef.current > 0 ? 'reconnecting' : 'catching_up',
       });
 
-      const ws = new WebSocket(buildWsUrl(matchId, lastSeqRef.current));
+      const since = Math.max(sinceOverride ?? 0, lastSeqRef.current);
+      const ws = new WebSocket(buildWsUrl(matchId, since));
       wsRef.current = ws;
 
       ws.onmessage = (evt) => {
-        if (!mountedRef.current) return;
+        if (cancelled || !mountedRef.current || wsRef.current !== ws) return;
         let parsed: WsEvent;
         try {
           parsed = JSON.parse(String(evt.data)) as WsEvent;
@@ -168,6 +194,9 @@ export function useMatchSocket(matchId: string): {
               dispatch({ type: 'APPLY_BALL', ball: parsed, isCatchUp: catchingUpRef.current });
               void repairGap();
             } else {
+              lastSeqRef.current = Math.max(lastSeqRef.current, parsed.seq);
+              lastInningsRef.current = parsed.innings;
+              lastCycleRef.current = parsed.cycleId;
               dispatch({ type: 'APPLY_BALL', ball: parsed, isCatchUp: catchingUpRef.current });
             }
             if (crossedBoundary) {
@@ -213,7 +242,7 @@ export function useMatchSocket(matchId: string): {
       };
 
       ws.onclose = () => {
-        if (!mountedRef.current) return;
+        if (cancelled || !mountedRef.current || wsRef.current !== ws) return;
         wsRef.current = null;
         if (!navigator.onLine) {
           dispatch({ type: 'SET_CONNECTION', state: 'offline' });
@@ -224,38 +253,47 @@ export function useMatchSocket(matchId: string): {
         retryAttemptRef.current = Math.min(attempt + 1, 6);
         const base = Math.min(1000 * 2 ** attempt, 12000);
         const jitter = Math.random() * 400;
-        reconnectTimerRef.current = window.setTimeout(connect, base + jitter);
+        reconnectTimerRef.current = window.setTimeout(() => connect(), base + jitter);
       };
 
       ws.onerror = () => {
-        ws.close();
+        if (wsRef.current === ws) ws.close();
       };
     };
 
     const init = async () => {
-      await refreshSnapshot();
-      connect();
+      const snapSeq = await refreshSnapshot();
+      if (cancelled) return;
+      connect(snapSeq ?? lastSeqRef.current);
     };
     void init();
 
     const handleOnline = () => {
+      if (cancelled) return;
       retryAttemptRef.current = 0;
-      void refreshSnapshot().then(connect);
+      void refreshSnapshot().then((seq) => {
+        if (!cancelled) connect(seq ?? lastSeqRef.current);
+      });
     };
     const handleOffline = () => {
+      if (cancelled) return;
       dispatch({ type: 'SET_CONNECTION', state: 'offline' });
-      wsRef.current?.close();
+      closeActiveSocket();
     };
 
     window.addEventListener('online', handleOnline);
     window.addEventListener('offline', handleOffline);
 
     return () => {
+      cancelled = true;
       mountedRef.current = false;
-      if (reconnectTimerRef.current !== null) window.clearTimeout(reconnectTimerRef.current);
+      if (reconnectTimerRef.current !== null) {
+        window.clearTimeout(reconnectTimerRef.current);
+        reconnectTimerRef.current = null;
+      }
       window.removeEventListener('online', handleOnline);
       window.removeEventListener('offline', handleOffline);
-      wsRef.current?.close();
+      closeActiveSocket();
     };
   }, [matchId, refreshSnapshot, repairGap]);
 
