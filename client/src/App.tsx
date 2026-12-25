@@ -1,12 +1,13 @@
 import { lazy, Suspense, useCallback, useState } from 'react';
 import { Link, Route, Routes, useMatch, useParams } from 'react-router-dom';
-import { Moon, Sun, LogOut, Shield, Calendar } from 'lucide-react';
+import { Moon, Sun, Shield, Calendar } from 'lucide-react';
 import { useAuth } from './lib/auth';
 import { useTheme } from './lib/theme';
 import { BrandMark } from './components/Graphics';
 import { AuthSheet } from './components/AuthSheet';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { PushBell } from './components/PushBell';
+import { ProfileMenu } from './components/ProfileMenu';
 import { SwUpdateBanner } from './components/SwUpdateBanner';
 import { LiveMatchPage } from './pages/LiveMatchPage';
 import { MatchesPage } from './pages/MatchesPage';
@@ -84,22 +85,7 @@ export function App() {
               </button>
 
               {isAuthenticated && user ? (
-                <div className="flex items-center gap-1.5">
-                  <span
-                    title={`${user.name} (${user.role})`}
-                    className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-[var(--accent)] text-xs font-bold text-[var(--accent-ink)]"
-                  >
-                    {user.initials}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={logout}
-                    aria-label="Sign out"
-                    className="control-btn h-9 w-9 flex items-center justify-center"
-                  >
-                    <LogOut className="h-4 w-4" aria-hidden="true" />
-                  </button>
-                </div>
+                <ProfileMenu user={user} onLogout={logout} />
               ) : (
                 <button
                   type="button"
