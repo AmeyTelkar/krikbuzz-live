@@ -56,10 +56,11 @@ export function App() {
               {isAuthenticated && user?.role === 'admin' && (
                 <Link
                   to="/admin"
-                  className="hidden sm:inline-flex min-h-[36px] items-center gap-1 rounded-lg px-2.5 text-xs font-semibold text-[var(--muted)] hover:bg-[var(--control)] hover:text-[var(--text)]"
+                  aria-label="Admin Console"
+                  className="inline-flex min-h-[36px] items-center gap-1 rounded-lg px-2 text-xs font-semibold text-[var(--muted)] hover:bg-[var(--control)] hover:text-[var(--text)]"
                 >
-                  <Shield className="h-3.5 w-3.5" aria-hidden="true" />
-                  Admin
+                  <Shield className="h-4 w-4 sm:h-3.5 sm:w-3.5" aria-hidden="true" />
+                  <span className="hidden sm:inline">Admin</span>
                 </Link>
               )}
             </div>
