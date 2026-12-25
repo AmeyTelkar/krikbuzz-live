@@ -1,0 +1,63 @@
+# Render Blueprint for Krikbuzz Live (Free Web Service — no credit card required)
+# Database: Attach an external Aiven Free PostgreSQL (1 GB, no expiry) via DATABASE_URL.
+# Do NOT use Render Free PostgreSQL for this hackathon because Render Free DBs expire in 30 days.
+services:
+  - type: web
+    name: krikbuzz-live
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: "3000"
+      - key: HOST
+        value: 0.0.0.0
+      - key: TRUST_PROXY
+        value: "1"
+      - key: PG_SSL
+        value: auto
+      - key: PG_POOL_MAX
+        value: "10"
+      - key: SIMULATOR_ENABLED
+        value: "true"
+      - key: SIMULATOR_INTERVAL_MS
+        value: "2450"
+      - key: ARCHIVE_KEEP_HOT_GAMES
+        value: "5"
+      - key: BALLS_PAGE_MAX
+        value: "5000"
+      - key: LLM_DAILY_BUDGET
+        value: "50"
+      - key: LLM_COMMENTARY_DAILY_BUDGET
+        value: "25"
+      - key: LLM_RESERVED_DAILY_BUDGET
+        value: "25"
+      # Secrets & host-specific values (enter privately in Render Dashboard -> Environment; never commit)
+      - key: PUBLIC_ORIGIN
+        sync: false
+      - key: CORS_ORIGINS
+        sync: false
+      - key: DATABASE_URL
+        sync: false
+      - key: JWT_SECRET
+        sync: false
+      - key: LLM_BASE_URL
+        sync: false
+      - key: LLM_API_KEY
+        sync: false
+      - key: LLM_MODEL
+        sync: false
+      - key: VAPID_PUBLIC_KEY
+        sync: false
+      - key: VAPID_PRIVATE_KEY
+        sync: false
+      - key: VAPID_SUBJECT
+        sync: false
+      - key: SEED_ADMIN_PASSWORD
+        sync: false
+      - key: SEED_FAN_PASSWORD
+        sync: false

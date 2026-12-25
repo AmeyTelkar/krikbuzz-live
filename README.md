@@ -2,7 +2,7 @@
 
 A mobile-first, real-time simulated T20 cricket match centre built for Round 2 of the Full Stack Developer coding challenge. Opens directly on a live simulated match (`demo`: Solapur Strikers vs Pune Falcons) with sub-second native WebSocket delivery, strict cursor replay, transactional next-over predictions, moderated fan chat, grounded match Q&A, interactive 3D cricket ball dragging, and draggable 3D wicketkeeping glove drawers on both desktop and mobile.
 
-> Verified status: Local PostgreSQL 18.3 migrations, seed, 43/43 unit tests, 11/11 Postgres integration tests (including security suite, admin-only audited test push, and admin-only chat delete), contract checks, 37/37 live Chrome QA checks, Playwright E2E checks (Glove Drawers, DOM XSS, Offline PWA, Voice Ask, Push Bell), `npm audit --audit-level=high` (`0` vulnerabilities), production builds, and the 50-client WebSocket benchmark (1,650 pairs, 0 missing, 0 duplicate, 0 out-of-order, p95 15 ms, max 57 ms) all pass. Pending: live HTTPS deployment (scheduled 26 Dec). See [docs/verification.md](docs/verification.md) and [docs/SECURITY.md](docs/SECURITY.md).
+> Verified status: Local PostgreSQL 18.3 migrations, seed, 43/43 unit tests, 11/11 Postgres integration tests, contract checks, 37/37 live Chrome QA checks, Playwright E2E checks (Glove Drawers, DOM XSS, Offline PWA, Voice Ask, Push Bell), `npm audit --audit-level=high` (`0` vulnerabilities), production builds, GitHub Actions CI + CodeQL + Gitleaks, real gzip archive proof (6 games / 1,485 balls, `721.4 KB` to `60.2 KB`, `12.0x`), and the 50-client WebSocket benchmark (1,650 pairs, 0 missing, 0 duplicate, 0 out-of-order, p95 15 ms, max 57 ms) all pass. Ready for live deployment via `render.yaml` (Render Free + Aiven Free Postgres). See [docs/verification.md](docs/verification.md) and [docs/SECURITY.md](docs/SECURITY.md).
 
 > Evaluator Test Logins (disposable seeded accounts only, restricted on public `demo`):
 >
@@ -58,11 +58,15 @@ All screenshots below were captured from the real running production build using
 | --- | --- | --- |
 | ![Offline PWA Scorecard](docs/screenshots/mobile-390x844-offline-pwa.png) | ![Voice Ask Panel](docs/screenshots/desktop-1440-voice-ask.png) | ![Push Bell Dialog](docs/screenshots/desktop-1440-push-bell.png) |
 
-### Admin Console (Restricted Evaluator Admin)
+### Admin Console, Dedicated Admin Login, and Profile Menu
 
-| Light Mode (Hero, KPI Cards, Archives, and AI Coverage) | Dark Mode (Cobalt Hero, Electric Lime, Live Telemetry) |
+| Admin Console Light Mode | Admin Console Dark Mode |
 | --- | --- |
 | ![Admin Console Light Mode](docs/screenshots/admin-console-light.png) | ![Admin Console Dark Mode](docs/screenshots/admin-console-dark.png) |
+
+| Dedicated Admin Login Tab | Opaque Profile Menu (Email, Role, Sign Out) |
+| --- | --- |
+| ![Dedicated Admin Login Tab](docs/screenshots/desktop-1440-admin-login.png) | ![Profile Menu Open](docs/screenshots/desktop-1440-profile-menu.png) |
 
 ## How to Run (Frontend and Backend)
 
@@ -146,6 +150,15 @@ docker compose --profile scale up --build -d
 # Open http://localhost:8080
 ```
 
+### Zero-Cost Cloud Deployment (Render Free + Aiven Free Postgres)
+
+Use [render.yaml](render.yaml) (Docker Blueprint, no credit card) paired with an external Aiven Free PostgreSQL database (`1 GB`, no expiry). Do not use Render Free PostgreSQL because it expires in 30 days.
+
+1. Create a free Aiven PostgreSQL service and copy its `DATABASE_URL` URI.
+2. In Render, deploy this repo using `render.yaml` (`plan: free`, `healthCheckPath: /api/health`).
+3. Set all `sync: false` variables privately in Render Environment (never in GitHub): `DATABASE_URL`, `PUBLIC_ORIGIN`, `CORS_ORIGINS`, a fresh 32+ byte `JWT_SECRET`, `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL` (`LLM_DAILY_BUDGET=50`, `LLM_COMMENTARY_DAILY_BUDGET=25`, `LLM_RESERVED_DAILY_BUDGET=25`, or `0` for zero calls), and fresh `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` / `VAPID_SUBJECT`. Keep `PG_SSL=auto`, `PG_POOL_MAX=10`, and `TRUST_PROXY=1`.
+4. Point a free uptime monitor (10-minute interval) at `https://YOUR-SERVICE.onrender.com/api/health` so Render Free stays awake through 31 January.
+
 ## Repository Folder Structure
 
 ```text
@@ -159,8 +172,9 @@ krikbuzz-live/
 │   ├── index.html                     # Loads external /theme-init.js (strict CSP, zero inline JS)
 │   ├── public/
 │   │   ├── favicon.svg                # Original angled K mark
-│   │   ├── manifest.webmanifest       # PWA manifest
-│   │   ├── sw.js                      # Service worker (public shell cache + Web Push handler)
+│   │   ├── icons/                     # Generated 192, 512, and 512 maskable PNG PWA icons
+│   │   ├── manifest.webmanifest       # PWA manifest with icons and Predict/Chat shortcuts
+│   │   ├── sw.js                      # Service worker (krikbuzz-shell-v3 precache + Web Push, skips /api/)
 │   │   └── theme-init.js              # Pre-paint theme loader (avoids refresh flash)
 │   └── src/
 │       ├── main.tsx                   # App entry, React Query, router, theme, auth providers
@@ -184,16 +198,19 @@ krikbuzz-live/
 │           ├── GloveDrawers.tsx       # Vertically draggable 3D wicketkeeping glove overlay drawers
 │           ├── OverStrip.tsx          # Chronological ball chips (dots, 4s, 6s, W, Wd, Nb)
 │           ├── BatterRow.tsx          # Striker, non-striker, and bowler figure rows
-│           ├── CommentaryItem.tsx     # Grouped live commentary feed with jump-to-latest
+│           ├── CommentaryItem.tsx     # Grouped feed with Hide text (saved) and Pause/Resume toggles
 │           ├── ScorecardPanel.tsx     # Batting, bowling, extras, and fall-of-wickets tables
 │           ├── InsightsPanel.tsx      # Lazy-loaded Recharts worm/bar charts + table alternative
 │           ├── PredictionCard.tsx     # Next-over bucket picker (0-5, 6-10, 11+) and lock states
 │           ├── RankingsTable.tsx      # Cycle-scoped live leaderboard with podium
-│           ├── ChatPanel.tsx          # Moderated real-time chat with emoji and 5/10s quota
-│           ├── AskPanel.tsx           # Grounded Q&A with starter chips and Web Speech voice mic
+│           ├── ChatPanel.tsx          # Moderated chat, Clear my view + admin Delete for all
+│           ├── AskPanel.tsx           # Grounded Q&A, en-IN/hi-IN/mr-IN Voice Ask, speech toggle
+│           ├── PushBell.tsx           # Opaque Wicket Alerts dialog + admin-only test push button
+│           ├── ProfileMenu.tsx        # Opaque avatar menu showing email, role, Admin link, Sign out
+│           ├── SwUpdateBanner.tsx     # Manual reload prompt on service worker updates
 │           ├── InningsSummaryBanner.tsx # G2 three-highlight innings summary card
-│           ├── ConnectionBanner.tsx   # Live, catching-up, reconnecting, and offline banners
-│           ├── AuthSheet.tsx          # Accessible login/signup dialog
+│           ├── ConnectionBanner.tsx   # Live, catching-up, reconnecting, and offline seq banners
+│           ├── AuthSheet.tsx          # Fan Login and dedicated Admin Login tabs with auto-redirect
 │           └── ErrorBoundary.tsx      # React error boundary fallback
 ├── server/                            # Express 5 + native ws + plain pg backend
 │   └── src/
@@ -243,12 +260,13 @@ krikbuzz-live/
 ├── nginx/nginx.conf                   # Reverse proxy config for G1 two-instance mode
 ├── scripts/
 │   ├── contract.mjs                   # Verifies all required evaluator REST routes and envelopes
+│   ├── generate-icons.mjs             # Generates 192, 512, and 512 maskable PNG PWA icons
 │   ├── loadtest.mjs                   # Real 50-client WebSocket fan-out and reconnect benchmark
 │   └── secret-scan.mjs                # Built-in pre-commit/CI secret pattern scanner
 ├── tests/
-│   ├── unit/                          # 39 unit tests (cricket, predictions, AI, reducer, SSL, security)
-│   ├── integration/                   # 9 real PostgreSQL tests (auth, locks, replay, archives, security)
-│   └── e2e/                           # Playwright specs (Glove Drawers, desktop/mobile, DOM XSS)
+│   ├── unit/                          # 43 unit tests (cricket, predictions, AI, reducer, SSL, security, bonus)
+│   ├── integration/                   # 11 real PostgreSQL tests (auth, locks, replay, archives, security, push, chat wipe)
+│   └── e2e/                           # Playwright specs (Glove Drawers, desktop/mobile, DOM XSS, bonus features)
 ├── docs/
 │   ├── screenshots/                   # Real Playwright screenshots referenced by this README
 │   ├── SECURITY.md                    # Threat, mitigation, file/function, and test verification table
@@ -258,6 +276,7 @@ krikbuzz-live/
 │   └── PROGRESS.md                    # Milestone progress log
 ├── ARCHITECTURE.md                    # Deep-dive system diagram, data model, and scale trade-offs
 ├── Dockerfile                         # Multi-stage production container image
+├── render.yaml                        # Render Free Web Service Blueprint (pair with Aiven Postgres)
 ├── docker-compose.yml                 # Default Postgres + optional G1 scale profile
 └── package.json                       # npm workspaces root scripts and lockfile
 ```
@@ -458,13 +477,13 @@ $env:PW_CHANNEL = "chrome"; $env:BASE_URL = $base; npx playwright test tests/e2e
 
 | Area | Implemented | Verified Locally | Verified Live | Notes |
 | --- | --- | --- | --- | --- |
-| M1 Auth, Roles, and `token_version` | Yes | Yes | No | Integration, timing dummy-hash, and security tests pass |
-| M2 Cricket Engine, Archives, and Demo | Yes | Yes | No | Unit tests plus live `demo` ticking at 2,467 ms max gap |
-| M3 Realtime WS and Replay | Yes | Yes | No | 50-client 1,650 pairs (0 missing/dup/OOO, max 57 ms) and 10-client reconnect pass |
+| M1 Auth, Roles, and `token_version` | Yes | Yes | No | Dedicated `Admin Login` tab, `ProfileMenu`, dummy hash, integration tests pass |
+| M2 Cricket Engine, Archives, and Demo | Yes | Yes | No | 6 games / 1,485 balls gzip-archived (`721.4 KB` to `60.2 KB`, `12.0x`), live `demo` ticking |
+| M3 Realtime WS and Replay | Yes | Yes | No | 50-client 1,650 pairs (0 missing/dup/OOO, max 57 ms), StrictMode `since=0` storm fixed |
 | M4 Predictions and Rankings | Yes | Yes | No | 17/17 unit tests, concurrent `[201, 409]`, and locked-over `409` pass |
-| M5 Moderated Fan Chat | Yes | Yes | No | NFKC/zero-width strip, Postgres `422` and rolling `429` pass |
-| M6 Grounded AI and Ask | Yes | Yes | No | Groq smoke tests verified; 125 balls upgraded to `ai_complete` under `50/50` commentary cap |
-| M7 Broadcast UI, Ball Physics, Glove Drawers | Yes | Yes | No | Verified in Playwright Chrome at `360x740`, `390x844`, and `1440x900` |
+| M5 Moderated Fan Chat and Clear Chat | Yes | Yes | No | NFKC/zero-width strip, `422`/`429`, `Clear my view`, admin audited `DELETE /chat` |
+| M6 Grounded AI and Ask | Yes | Yes | No | Groq smoke verified; `400` `ai_complete` balls; `LLM_DAILY_BUDGET=0` clean fallback |
+| M7 Broadcast UI, Ball Physics, Glove Drawers | Yes | Yes | No | `37/37` live Chrome QA, `Hide text / Pause`, redesigned Admin Console, Light/Dark themes |
 | Security Hardening Pass | Yes | Yes | No | Strict CSP (`script-src 'self'`), 10KB/2KB caps, `0` npm audit vulns, DOM XSS test pass |
 | G1 Two-Node Redis Scale | Yes | Typecheck/build only | No | Needs Docker Desktop for `--profile scale` run |
 | G2 Innings Summaries | Yes | Yes | No | Unit test verifies 3 evidence-backed highlights |
