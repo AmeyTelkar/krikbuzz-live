@@ -2,7 +2,14 @@
 
 A mobile-first, real-time simulated T20 cricket match centre built for Round 2 of the Full Stack Developer coding challenge. Opens directly on a live simulated match (`demo`: Solapur Strikers vs Pune Falcons) with sub-second native WebSocket delivery, strict cursor replay, transactional next-over predictions, moderated fan chat, grounded match Q&A, interactive 3D cricket ball dragging, and draggable 3D wicketkeeping glove drawers on both desktop and mobile.
 
-> Verified status: Local PostgreSQL 18.3 migrations, seed, 43/43 unit tests, 10/10 Postgres integration tests (including security suite and admin-only audited test push), contract checks, Playwright E2E checks (Glove Drawers, DOM XSS, Offline PWA, Voice Ask, and Push Bell), `npm audit --audit-level=high` (`0` vulnerabilities), production builds, and the 50-client WebSocket benchmark (1,650 pairs, 0 missing, 0 duplicate, 0 out-of-order, p95 15 ms, max 57 ms) all pass. Pending: G1 Docker Compose Redis run and live HTTPS deployment (scheduled 26 Dec). See [docs/verification.md](docs/verification.md) and [docs/SECURITY.md](docs/SECURITY.md).
+> Verified status: Local PostgreSQL 18.3 migrations, seed, 43/43 unit tests, 11/11 Postgres integration tests (including security suite, admin-only audited test push, and admin-only chat delete), contract checks, 37/37 live Chrome QA checks, Playwright E2E checks (Glove Drawers, DOM XSS, Offline PWA, Voice Ask, Push Bell), `npm audit --audit-level=high` (`0` vulnerabilities), production builds, and the 50-client WebSocket benchmark (1,650 pairs, 0 missing, 0 duplicate, 0 out-of-order, p95 15 ms, max 57 ms) all pass. Pending: live HTTPS deployment (scheduled 26 Dec). See [docs/verification.md](docs/verification.md) and [docs/SECURITY.md](docs/SECURITY.md).
+
+> Evaluator Test Logins (disposable seeded accounts only, restricted on public `demo`):
+>
+> | Role | Email | Password | Permissions on `demo` |
+> | --- | --- | --- | --- |
+> | Evaluator Admin (`/admin`) | `admin@krikbuzz.demo` | `ChangeMeAdmin!2026` | Step 1 ball (`action: "step"`), test push to own device, delete chat (`pause`/`resume`/`reset` return `403`) |
+> | Demo Fan | `fan@krikbuzz.demo` | `ChangeMeFan!2026` | Predict, chat, Ask, Clear own chat view, Hide/Pause commentary |
 
 ## Table of Contents
 
@@ -50,6 +57,12 @@ All screenshots below were captured from the real running production build using
 | Offline PWA Scorecard (390x844) | Voice Ask (en-IN / hi-IN / mr-IN + Unsupported Notice) | Wicket Push Bell (Hides Admin Test Button from Fans) |
 | --- | --- | --- |
 | ![Offline PWA Scorecard](docs/screenshots/mobile-390x844-offline-pwa.png) | ![Voice Ask Panel](docs/screenshots/desktop-1440-voice-ask.png) | ![Push Bell Dialog](docs/screenshots/desktop-1440-push-bell.png) |
+
+### Admin Console (Restricted Evaluator Admin)
+
+| Light Mode (Hero, KPI Cards, Archives, and AI Coverage) | Dark Mode (Cobalt Hero, Electric Lime, Live Telemetry) |
+| --- | --- |
+| ![Admin Console Light Mode](docs/screenshots/admin-console-light.png) | ![Admin Console Dark Mode](docs/screenshots/admin-console-dark.png) |
 
 ## How to Run (Frontend and Backend)
 
@@ -404,8 +417,10 @@ These disposable accounts are created idempotently by `npm run db:seed` for eval
 
 | Role | Email | Password (default in `.env.example`) | Notes |
 | --- | --- | --- | --- |
-| Fan | `fan@krikbuzz.demo` | `ChangeMeFan!2026` | Predict, chat, and Ask |
-| Evaluator Admin | `admin@krikbuzz.demo` | `ChangeMeAdmin!2026` | On `demo`, only `action: "step"` is allowed |
+| Evaluator Admin (`/admin`) | `admin@krikbuzz.demo` | `ChangeMeAdmin!2026` | On `demo`, only `action: "step"`, admin test push (own device), and audited chat delete are allowed; `pause`/`resume`/`reset` return `403` |
+| Fan | `fan@krikbuzz.demo` | `ChangeMeFan!2026` | Predict, chat, Ask, Clear own chat view, Hide/Pause commentary |
+
+Override `SEED_ADMIN_PASSWORD` and `SEED_FAN_PASSWORD` in your host Environment Variables panel if you want different passwords on a live deployment, and keep any personal admin login private (never commit `.env`).
 
 To register a fresh fan account, open Sign in and choose Create a free fan account, or call `POST /api/auth/signup`.
 
