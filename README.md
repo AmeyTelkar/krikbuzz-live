@@ -2,7 +2,9 @@
 
 A mobile-first, real-time simulated T20 cricket match centre built for Round 2 of the Full Stack Developer coding challenge. Opens directly on a live simulated match (`demo`: Solapur Strikers vs Pune Falcons) with sub-second native WebSocket delivery, strict cursor replay, transactional next-over predictions, moderated fan chat, grounded match Q&A, interactive 3D cricket ball dragging, and draggable 3D wicketkeeping glove drawers on both desktop and mobile.
 
-> Verified status: Local PostgreSQL 18.3 migrations, seed, 43/43 unit tests, 11/11 Postgres integration tests, contract checks, 37/37 live Chrome QA checks, Playwright E2E checks (Glove Drawers, DOM XSS, Offline PWA, Voice Ask, Push Bell), `npm audit --audit-level=high` (`0` vulnerabilities), production builds, GitHub Actions CI + CodeQL + Gitleaks, real gzip archive proof (6 games / 1,485 balls, `721.4 KB` to `60.2 KB`, `12.0x`), and the 50-client WebSocket benchmark (1,650 pairs, 0 missing, 0 duplicate, 0 out-of-order, p95 15 ms, max 57 ms) all pass. Ready for live deployment via `render.yaml` (Render Free + Aiven Free Postgres). See [docs/verification.md](docs/verification.md) and [docs/SECURITY.md](docs/SECURITY.md).
+> Live URL: [https://krikbuzz-live-wkq3.onrender.com](https://krikbuzz-live-wkq3.onrender.com) (Render Free Docker + Aiven Free PostgreSQL, `001`-`003` migrations applied, continuous `demo` simulator active).
+>
+> Verified status: Live contract checks, live HTTPS PWA offline reload (`krikbuzz-shell-v3`, zero overflow at `390x844`), live Chrome QA (Light/Dark, Glove Drawers, Push Bell, Admin Console, Profile Menu, Groq AI commentary capped cleanly at `25/25` comm / `1/25` rsv), live 10-client reconnect replay (270 pairs, 0 missing/dup/OOO, max 635 ms), and live 50-client WebSocket fan-out (1,800 pairs, 0 missing/dup/OOO, p50 388 ms, p95 571 ms, max 1,057 ms on 0.1 CPU Free Tier) are verified alongside local checks (`43/43` unit, `11/11` Postgres integration, `37/37` Chrome QA, `0` npm audit vulns, `12.0x` gzip archive proof). See [docs/verification.md](docs/verification.md) and [docs/SECURITY.md](docs/SECURITY.md).
 
 > Evaluator Test Logins (disposable seeded accounts only, restricted on public `demo`):
 >
@@ -154,10 +156,10 @@ docker compose --profile scale up --build -d
 
 Use [render.yaml](render.yaml) (Docker Blueprint, no credit card) paired with an external Aiven Free PostgreSQL database (`1 GB`, no expiry). Do not use Render Free PostgreSQL because it expires in 30 days.
 
-1. Create a free Aiven PostgreSQL service and copy its `DATABASE_URL` URI.
-2. In Render, deploy this repo using `render.yaml` (`plan: free`, `healthCheckPath: /api/health`).
-3. Set all `sync: false` variables privately in Render Environment (never in GitHub): `DATABASE_URL`, `PUBLIC_ORIGIN`, `CORS_ORIGINS`, a fresh 32+ byte `JWT_SECRET`, `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL` (`LLM_DAILY_BUDGET=50`, `LLM_COMMENTARY_DAILY_BUDGET=25`, `LLM_RESERVED_DAILY_BUDGET=25`, or `0` for zero calls), and fresh `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` / `VAPID_SUBJECT`. Keep `PG_SSL=auto`, `PG_POOL_MAX=10`, and `TRUST_PROXY=1`.
-4. Point a free uptime monitor (10-minute interval) at `https://YOUR-SERVICE.onrender.com/api/health` so Render Free stays awake through 31 January.
+1. Create a free Aiven PostgreSQL service (`free-1-1gb`, 1 GB, no expiry) and copy its `DATABASE_URL` URI (remove `?sslmode=require` from the end so `pg` v8.16 honors `PG_SSL_REJECT_UNAUTHORIZED=false`).
+2. In Render, deploy this repo using `render.yaml` (`plan: free`, region Singapore, `healthCheckPath: /api/health`).
+3. Set all `sync: false` variables privately in Render Environment (never in GitHub): `DATABASE_URL`, `PUBLIC_ORIGIN`, `CORS_ORIGINS`, a fresh 32+ byte `JWT_SECRET`, `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL` (`LLM_DAILY_BUDGET=50`, `LLM_COMMENTARY_DAILY_BUDGET=25`, `LLM_RESERVED_DAILY_BUDGET=25`, or `0` for zero calls), and fresh `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` / `VAPID_SUBJECT`. Keep `PG_SSL=true`, `PG_SSL_REJECT_UNAUTHORIZED=false`, `PG_POOL_MAX=10`, and `TRUST_PROXY=1`.
+4. Point a free uptime monitor (5-10 minute interval) at `https://krikbuzz-live-wkq3.onrender.com/api/health` so Render Free stays awake through 31 January.
 
 ## Repository Folder Structure
 
@@ -466,7 +468,7 @@ npm run test:integration
 ### Contract, Playwright E2E, and 50-Client WebSocket Load Tests
 
 ```powershell
-$base = "http://127.0.0.1:3000"   # replace with https://YOUR-DEPLOYED-HOST after deploy
+$base = "https://krikbuzz-live-wkq3.onrender.com"   # or http://127.0.0.1:3000 for local
 npm run contract -- --url $base
 npm run loadtest -- --url $base --clients 50 --seconds 80
 npm run loadtest -- --url $base --clients 50 --seconds 35 --reconnect 10
@@ -477,19 +479,19 @@ $env:PW_CHANNEL = "chrome"; $env:BASE_URL = $base; npx playwright test tests/e2e
 
 | Area | Implemented | Verified Locally | Verified Live | Notes |
 | --- | --- | --- | --- | --- |
-| M1 Auth, Roles, and `token_version` | Yes | Yes | No | Dedicated `Admin Login` tab, `ProfileMenu`, dummy hash, integration tests pass |
-| M2 Cricket Engine, Archives, and Demo | Yes | Yes | No | 6 games / 1,485 balls gzip-archived (`721.4 KB` to `60.2 KB`, `12.0x`), live `demo` ticking |
-| M3 Realtime WS and Replay | Yes | Yes | No | 50-client 1,650 pairs (0 missing/dup/OOO, max 57 ms), StrictMode `since=0` storm fixed |
-| M4 Predictions and Rankings | Yes | Yes | No | 17/17 unit tests, concurrent `[201, 409]`, and locked-over `409` pass |
-| M5 Moderated Fan Chat and Clear Chat | Yes | Yes | No | NFKC/zero-width strip, `422`/`429`, `Clear my view`, admin audited `DELETE /chat` |
-| M6 Grounded AI and Ask | Yes | Yes | No | Groq smoke verified; `400` `ai_complete` balls; `LLM_DAILY_BUDGET=0` clean fallback |
-| M7 Broadcast UI, Ball Physics, Glove Drawers | Yes | Yes | No | `37/37` live Chrome QA, `Hide text / Pause`, redesigned Admin Console, Light/Dark themes |
-| Security Hardening Pass | Yes | Yes | No | Strict CSP (`script-src 'self'`), 10KB/2KB caps, `0` npm audit vulns, DOM XSS test pass |
+| M1 Auth, Roles, and `token_version` | Yes | Yes | Yes | Live contract `401`/`403` + signup role escalation ignored + `Admin Login` -> `/admin` + `ProfileMenu` sign out |
+| M2 Cricket Engine, Archives, and Demo | Yes | Yes | Yes | Live `demo` advancing on Aiven Postgres; local 6 games / 1,485 balls gzip-archived (`12.0x`) |
+| M3 Realtime WS and Replay | Yes | Yes | Yes | Live 50-client 1,800 pairs (0 missing/dup/OOO, p50 388 ms, p95 571 ms, max 1,057 ms on 0.1 CPU); 10-client reconnect 270 pairs (0 miss, max 635 ms) |
+| M4 Predictions and Rankings | Yes | Yes | Yes | Live contract prediction submit + `409` duplicate; local concurrent `[201, 409]` + locked-over `409` pass |
+| M5 Moderated Fan Chat and Clear Chat | Yes | Yes | Yes | Live contract `201` approved + `422` abusive block; local `429`, `Clear my view`, admin `DELETE /chat` |
+| M6 Grounded AI and Ask | Yes | Yes | Yes | Live Groq (`openai/gpt-oss-20b`) `26` `ai_complete` balls (`25/25` comm, `1/25` rsv); live Ask `200` |
+| M7 Broadcast UI, Ball Physics, Glove Drawers | Yes | Yes | Yes | Live Chrome QA desktop + mobile (`390x844`, `0px` overflow), Light/Dark, Glove Drawers, redesigned Admin Console |
+| Security Hardening Pass | Yes | Yes | Yes | Live CSP (`script-src 'self'`), HSTS, `nosniff`, `SAMEORIGIN`; local `0` npm audit vulns & DOM XSS E2E pass |
 | G1 Two-Node Redis Scale | Yes | Typecheck/build only | No | Needs Docker Desktop for `--profile scale` run |
-| G2 Innings Summaries | Yes | Yes | No | Unit test verifies 3 evidence-backed highlights |
-| Bonus: Offline PWA | Yes | Yes | No | PNG 192/512/maskable icons, shortcuts, `krikbuzz-shell-v3` precache, manual reload prompt, offline banner verified |
-| Bonus: Wicket Web Push | Yes | Yes | No | `GET /api/push/config`, admin-only audited `POST /api/push/test`, header Bell UI, VAPID keys in local `.env` only |
-| Bonus: Voice Ask | Yes | Yes | No | `en-IN`/`hi-IN`/`mr-IN` picker, editable transcript, speak-answer toggle, Firefox unsupported notice verified |
+| G2 Innings Summaries | Yes | Yes | Yes (unit + local) | Verified in unit tests & local innings transitions |
+| Bonus: Offline PWA | Yes | Yes | Yes | Live HTTPS SW activated (`krikbuzz-shell-v3`); offline reload rendered cached scorecard + banner |
+| Bonus: Wicket Web Push | Yes | Yes | Partial | Live `GET /api/push/config` `enabled: true`, opaque Bell ready; real device opt-in push delivery not yet clicked |
+| Bonus: Voice Ask | Yes | Yes | Partial | Live UI & `/ask` verified; real HTTPS microphone dictation pending manual device test |
 
 ## Key Design Decisions and Trade-offs
 

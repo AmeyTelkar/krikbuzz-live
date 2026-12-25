@@ -19,7 +19,11 @@ services:
       - key: TRUST_PROXY
         value: "1"
       - key: PG_SSL
-        value: auto
+        value: "true"
+      # Aiven Free Postgres uses a project CA cert; strip ?sslmode=require from DATABASE_URL
+      # so pg v8.16 honors PG_SSL_REJECT_UNAUTHORIZED=false.
+      - key: PG_SSL_REJECT_UNAUTHORIZED
+        value: "false"
       - key: PG_POOL_MAX
         value: "10"
       - key: SIMULATOR_ENABLED

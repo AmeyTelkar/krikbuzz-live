@@ -42,11 +42,28 @@ Raw local load-test outputs saved at [loadtest-local.txt](loadtest-local.txt) an
 - **Mid-drag 3D ball remount on `4`/`6`/`W`:** Moved flash animation onto a dedicated overlay inside `MatchHero.tsx` so `<section key={snapshot.id}>` stays stable.
 - **Popover bleed-through:** Added opaque `--popover-bg` (`#fffdfb` light, `#0d1833` dark) for `PushBell`, `ProfileMenu`, and `ChatPanel` inline dialogs.
 
-## Pending Live / External Checks (Scheduled 26 Dec)
+## Live Production Verification (`https://krikbuzz-live-wkq3.onrender.com`)
 
-| Check | Why Pending | Next Step |
+Deployed **2026-12-25** on **Render Free Web Service** (Docker, Singapore, `0.1 CPU / 512 MB RAM`, commit `3055b81`) paired with **Aiven Free PostgreSQL** (`free-1-1gb`, 1 GB, `PG_SSL=true`, `PG_SSL_REJECT_UNAUTHORIZED=false`, `PG_POOL_MAX=10`, `?sslmode=require` removed from `DATABASE_URL`). All 3 migrations (`001_init.sql`, `002_archive_and_ai_lanes.sql`, `003_security_hardening.sql`) and idempotent seed ran automatically on boot.
+
+| Check | Command / Target | Real Measured Result |
 | --- | --- | --- |
-| Public deployed HTTPS/WSS URL | Scheduled for 26 Dec 2026 | Deploy via [render.yaml](../render.yaml) (Render Free Web Service) + Aiven Free Postgres (`PG_SSL=auto`, `PG_POOL_MAX=10`) + UptimeRobot 10-min ping to `/api/health` |
-| Live 50-client WSS & contract suite | Needs public URL | Run `npm run contract -- --url <LIVE_URL>` and `npm run loadtest -- --url <LIVE_URL> --clients 50 --seconds 90` |
-| Live HTTPS Web Push & Lighthouse PWA | Needs HTTPS origin | Test Bell opt-in + admin test push + real wicket push + Lighthouse PWA/accessibility on live URL |
-| G1 two-instance Redis + Nginx scale test | Needs Docker Desktop installed on `E:\` | Install `E:\Docker\Docker Desktop_4.103.0_Machine_X64_exe_en-US.exe` from Admin PowerShell (`--installation-dir=E:\Docker\App --wsl-default-data-root=E:\Docker\WSL`), then run `docker compose --profile scale up --build -d` |
+| Health & Security Headers | `GET /api/health` | **200 `{ "status": "ok" }`**, strict CSP (`script-src 'self'; connect-src 'self' https://krikbuzz-live-wkq3.onrender.com wss://krikbuzz-live-wkq3.onrender.com`), HSTS, `nosniff`, `X-Frame-Options: SAMEORIGIN` |
+| Static & PWA Assets | `/`, `/manifest.webmanifest`, `/sw.js`, 3 PNG icons | **All 200** with exact MIME types (`manifest+json`, `text/javascript`, `image/png`) |
+| Push Config | `GET /api/push/config` | **200 `{ "enabled": true }`** (fresh VAPID keys configured privately on Render) |
+| Black-box Contract Suite | `npm run contract -- --url https://krikbuzz-live-wkq3.onrender.com` | **Passed** — health, matches, balls pagination/aliases, signup role-escalation ignored, dup `409`, `401`/`403`, prediction submit + `409` dup, leaderboard, chat `201` + `422` abuse block, grounded Ask `200` |
+| Live 10-client Reconnect Replay (45s) | `node scripts/loadtest.mjs --url https://krikbuzz-live-wkq3.onrender.com --clients 15 --seconds 45 --reconnect 10` | **PASSED all thresholds (`EXIT=0`)** — 18 deliveries, **270 pairs**, **0 missing**, **0 duplicate**, **0 out-of-order**, max gap **2,537 ms**, latency **min 311 / p50 347 / p95 473 / p99 498 / max 635 ms** (clock offset `25 ± 56 ms`) |
+| Live 50-client WS Fan-Out (90s, concurrent w/ QA) | `node scripts/loadtest.mjs --url https://krikbuzz-live-wkq3.onrender.com --clients 50 --seconds 90` | **0 drops (`EXIT=1` on 1,000 ms strict max)** — 36 deliveries, **1,800 pairs**, **0 missing/dup/OOO**, max gap **2,538 ms**, latency **min 305 / p50 355 / p95 706 / p99 1,552 / max 1,595 ms** |
+| Live 50-client WS Fan-Out (90s, isolated) | `node scripts/loadtest.mjs --url https://krikbuzz-live-wkq3.onrender.com --clients 50 --seconds 90` | **0 drops (`EXIT=1` by 57 ms on strict max)** — 36 deliveries, **1,800 pairs**, **0 missing/dup/OOO**, max gap **2,581 ms**, latency **min 319 / p50 388 / p95 571 / p99 1,046 / max 1,057 ms** (clock offset `22 ± 49 ms`). *Note:* `ball.ts` is stamped at transaction **start** before 6–7 remote Aiven Postgres RTTs (~`300–320 ms`) plus India→Singapore TLS RTT on Render's `0.1 CPU` Free Tier. |
+| Live Chrome QA (`1440×900` + `390×844`) | Browser verification against live URL | **Passed** — `Live` badge green, `Seq #51 → #80` ticking, `0` failed requests (`101/101` `200`/`304`), `0` uncaught JS errors, Light/Dark themes, Glove Drawers (`PLAY`/`TALK`), opaque Push Bell popover, Admin Login → `/admin`, Profile menu Sign out. *(1 harmless browser intervention: `navigator.vibrate` blocked before user gesture.)* |
+| Live Groq AI & Budget Guard | Live `/admin` telemetry (`openai/gpt-oss-20b`) | Verified — at `seq #117`: **`26` `ai_complete` balls (`22.2%` real coverage)**, commentary lane capped cleanly at **`25/25`**, reserved lane at **`1/25`** (`skipped_budget: 81`) |
+| Live HTTPS Offline PWA Reload | Playwright Chrome (`390×844`, `setOffline(true)` + reload) | **Passed** — `scrollWidth: 390 === innerWidth: 390` (`overflow: false`), SW `activated` at scope `https://krikbuzz-live-wkq3.onrender.com/`, cache `krikbuzz-shell-v3`, offline reload rendered cached scorecard + `"Offline · last updated at seq 161..."` banner |
+
+## Remaining Optional / Manual Checks
+
+| Check | Status | Next Step |
+| --- | --- | --- |
+| Keep-awake uptime monitor | Recommended before 31 Jan | Point UptimeRobot (free, 5-min HTTP check) at `https://krikbuzz-live-wkq3.onrender.com/api/health` |
+| Remove stale CORS origin | Minor cleanup | Optionally remove unused `https://krikbuzz-live.onrender.com` from Render `CORS_ORIGINS` (keep `https://krikbuzz-live-wkq3.onrender.com`) |
+| Real device Web Push & Voice mic | Manual browser check | Opt in via Bell on live HTTPS URL + send admin test push; test mic dictation on Chrome/Android |
+| G1 two-instance Redis + Nginx scale test | Needs Docker Desktop on `E:\` | Install `E:\Docker\Docker Desktop_4.103.0_Machine_X64_exe_en-US.exe` from Admin PowerShell (`--installation-dir=E:\Docker\App --wsl-default-data-root=E:\Docker\WSL`), then run `docker compose --profile scale up --build -d` |
